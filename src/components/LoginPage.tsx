@@ -3,7 +3,11 @@ import { motion } from 'framer-motion';
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { ArrowRight, CheckCircle2, Lock, Phone, ShieldCheck, UserCheck } from 'lucide-react';
 import { firebaseAuth, isFirebaseConfigured } from '../services/firebase';
-import { accountExists, createAccount, verifyPassword } from '../utils/authStore';
+import {
+  accountExists,
+  createPhoneAccount,
+  signInWithPhonePassword
+} from '../utils/authStore';
 import { LocalAuthUser } from './Header';
 
 interface LoginPageProps {
@@ -72,22 +76,18 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
       return;
     }
 
-    if (!accountExists(digits)) {
-      setError('No account found for this number. Switch to Create Account.');
-      return;
-    }
-
     setSubmitting(true);
     try {
-      const account = await verifyPassword(digits, password);
-      if (!account) {
-        setError('Incorrect password. Please try again.');
+      const result = await signInWithPhonePassword(digits, password);
+      if (!result.ok) {
+        setError(result.error || 'Incorrect password. Please try again.');
         return;
       }
 
       onSuccess({
-        name: account.name,
-        phone: `+91 ${digits}`,
+        uid: result.uid,
+        name: result.name || `Citizen (${digits.slice(-4)})`,
+        phone: result.phone || `+91 ${digits}`,
         signedInAt: Date.now()
       });
     } finally {
@@ -172,10 +172,15 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
         });
         const data = (await res.json().catch(() => ({}))) as { verified?: boolean; error?: string };
         if (res.ok && data.verified) {
-          const account = await createAccount(digits, password, phoneName.trim());
+          const created = await createPhoneAccount(digits, password, phoneName.trim());
+          if (!created.ok) {
+            setError(created.error || 'Unable to create account.');
+            return;
+          }
           onSuccess({
-            name: account.name,
-            phone: `+91 ${digits}`,
+            uid: created.uid,
+            name: created.name || `Citizen (${digits.slice(-4)})`,
+            phone: created.phone || `+91 ${digits}`,
             signedInAt: Date.now()
           });
           return;
@@ -197,10 +202,15 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
 
     setSubmitting(true);
     try {
-      const account = await createAccount(digits, password, phoneName.trim());
+      const created = await createPhoneAccount(digits, password, phoneName.trim());
+      if (!created.ok) {
+        setError(created.error || 'Unable to create account.');
+        return;
+      }
       onSuccess({
-        name: account.name,
-        phone: `+91 ${digits}`,
+        uid: created.uid,
+        name: created.name || `Citizen (${digits.slice(-4)})`,
+        phone: created.phone || `+91 ${digits}`,
         signedInAt: Date.now()
       });
     } finally {
