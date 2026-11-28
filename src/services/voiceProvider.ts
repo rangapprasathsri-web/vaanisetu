@@ -6,6 +6,7 @@ export interface VoiceListenCallbacks {
   onFinal: (text: string, confidence: number, detectedLanguage?: string) => void;
   onError: (reason: string) => void;
   onEnd: () => void;
+  onFallbackToLocal?: () => void;
 }
 
 export function detectTranscriptLanguage(text: string): string {
@@ -220,7 +221,7 @@ export class StreamingVoiceProvider implements VoiceProvider {
         'Live microphone SpeechRecognition is unavailable in this browser — use Sample Voice Scripts or text input.'
       );
       callbacks.onEnd();
-      return () => {};
+      return () => { };
     }
 
     const isAndroid =
@@ -374,9 +375,16 @@ export class StreamingVoiceProvider implements VoiceProvider {
   }
 }
 
+let cloudTurboDisabledForSession = false;
+
+export function isCloudTurboDisabledForSession(): boolean {
+  return cloudTurboDisabledForSession;
+}
+
 /**
- * Optional Cloud Turbo Provider (/api/transcribe -> Groq Whisper Large v3 Turbo / Sarvam Saaras)
- * Records full audio via MediaRecorder and transcribes in ~300-500ms on Vercel when keys exist.
+ * Primary Cloud Transcription Provider (/api/transcribe -> Groq Whisper Large v3 Turbo / Sarvam Saaras)
+ * Records full audio via MediaRecorder and transcribes on Vercel when keys exist,
+ * silently falling back to browser Web Speech API when offline or unconfigured.
  */
 export class CloudTurboVoiceProvider implements VoiceProvider {
   readonly id = 'cloud-turbo';
@@ -398,7 +406,7 @@ export class CloudTurboVoiceProvider implements VoiceProvider {
     if (!this.isSupported()) {
       callbacks.onError('Microphone recording unavailable in this browser.');
       callbacks.onEnd();
-      return () => {};
+      return () => { };
     }
 
     const chunks: BlobPart[] = [];
@@ -427,7 +435,7 @@ export class CloudTurboVoiceProvider implements VoiceProvider {
             return;
           }
 
-          callbacks.onInterim('Transcribing via Cloud Turbo...');
+          callbacks.onInterim('Transcribing speech...');
           try {
             const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
             const form = new FormData();
@@ -439,7 +447,13 @@ export class CloudTurboVoiceProvider implements VoiceProvider {
             });
 
             if (!res.ok) {
-              callbacks.onError('Cloud Turbo unavailable (no server keys) — switch to Instant Streaming Mic.');
+              cloudTurboDisabledForSession = true;
+              callbacks.onFallbackToLocal?.();
+              callbacks.onError(
+                streamingVoiceProvider.isSupported()
+                  ? 'Switched to instant browser voice mode — tap the mic to speak.'
+                  : 'Speech service unavailable — please type or use Sample Voice Scripts.'
+              );
               callbacks.onEnd();
               return;
             }
@@ -456,7 +470,13 @@ export class CloudTurboVoiceProvider implements VoiceProvider {
               callbacks.onError('No speech detected — please try again.');
             }
           } catch {
-            callbacks.onError('Cloud Turbo request failed — switch to Instant Streaming Mic.');
+            cloudTurboDisabledForSession = true;
+            callbacks.onFallbackToLocal?.();
+            callbacks.onError(
+              streamingVoiceProvider.isSupported()
+                ? 'Switched to instant browser voice mode — tap the mic to speak.'
+                : 'Speech service unavailable — please type or use Sample Voice Scripts.'
+            );
           } finally {
             callbacks.onEnd();
           }
@@ -505,12 +525,20 @@ export class CloudTurboVoiceProvider implements VoiceProvider {
 }
 
 export async function checkCloudTurboAvailable(): Promise<boolean> {
+  if (cloudTurboDisabledForSession) return false;
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
   try {
     const res = await fetch('/api/transcribe', { method: 'GET' });
-    if (!res.ok) return false;
+    if (!res.ok) {
+      cloudTurboDisabledForSession = true;
+      return false;
+    }
     const data = (await res.json()) as { available?: boolean };
-    return Boolean(data.available);
+    const avail = Boolean(data.available);
+    if (!avail) cloudTurboDisabledForSession = true;
+    return avail;
   } catch {
+    cloudTurboDisabledForSession = true;
     return false;
   }
 }

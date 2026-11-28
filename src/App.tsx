@@ -35,10 +35,10 @@ import { signOutFirebase } from './services/firebase';
 import { generatePersonaPdf } from './services/pdfGenerator';
 import {
   checkCloudTurboAvailable,
-  createVoiceProvider,
+  cloudTurboVoiceProvider,
   detectTranscriptLanguage,
   normalizeSpeechTranscript,
-  VoiceEngineKind
+  streamingVoiceProvider
 } from './services/voiceProvider';
 import {
   mapDetectedLangToCode,
@@ -200,7 +200,6 @@ export function App() {
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [voiceState, setVoiceState] = useState<VoiceState>('idle');
-  const [voiceEngine, setVoiceEngine] = useState<VoiceEngineKind>('streaming');
   const [cloudTurboAvailable, setCloudTurboAvailable] = useState(false);
   const [interimText, setInterimText] = useState('');
   const [micError, setMicError] = useState<string | null>(null);
@@ -218,10 +217,15 @@ export function App() {
   const pulseTimerRef = useRef<number | null>(null);
 
   const locale = LOCALE_PACKS[session.language];
-  const activeVoiceProvider = useMemo(() => createVoiceProvider(voiceEngine), [voiceEngine]);
-  const speechSupported = useMemo(() => activeVoiceProvider.isSupported(), [activeVoiceProvider]);
   const activeCategory: ScreeningCategory = session.counselorCategory || 'general';
   const isEffectiveOnline = isBrowserOnline && !session.simulatedOffline;
+  const useCloudPrimary =
+    isEffectiveOnline && cloudTurboAvailable && cloudTurboVoiceProvider.isSupported();
+  const activeVoiceProvider = useCloudPrimary ? cloudTurboVoiceProvider : streamingVoiceProvider;
+  const speechSupported = useMemo(
+    () => cloudTurboVoiceProvider.isSupported() || streamingVoiceProvider.isSupported(),
+    []
+  );
 
   useEffect(() => {
     let active = true;
@@ -417,7 +421,7 @@ export function App() {
     if (voiceState === 'listening') {
       abortMicRef.current?.();
       abortMicRef.current = null;
-      setVoiceState(voiceEngine === 'cloud-turbo' ? 'processing' : 'idle');
+      setVoiceState(useCloudPrimary ? 'processing' : 'idle');
       return;
     }
 
@@ -438,6 +442,7 @@ export function App() {
           confidence
         );
       },
+      onFallbackToLocal: () => setCloudTurboAvailable(false),
       onError: (reason) => {
         abortMicRef.current = null;
         setVoiceState('idle');
@@ -450,7 +455,7 @@ export function App() {
     });
   }, [
     voiceState,
-    voiceEngine,
+    useCloudPrimary,
     activeVoiceProvider,
     locale.meta.speechLang,
     processUtterance
@@ -703,42 +708,11 @@ export function App() {
                           onClick={startCapture}
                         />
 
-                        {/* Read-Only Auto-Detect Status + Optional Cloud Turbo Toggle */}
+                        {/* Read-Only Auto-Detect Status */}
                         <div className="mt-6 flex flex-col items-center gap-2.5">
                           <p className="font-mono text-[11px] font-medium text-[#57534E]">
                             Auto-detects Tamil, Hindi &amp; English
                           </p>
-
-                          {cloudTurboAvailable && (
-                            <div
-                              role="group"
-                              aria-label="Transcription Engine"
-                              className="inline-flex items-center rounded-full border border-[#141413]/10 bg-white/70 p-0.5 backdrop-blur-md"
-                            >
-                              <button
-                                type="button"
-                                onClick={() => setVoiceEngine('streaming')}
-                                aria-pressed={voiceEngine === 'streaming'}
-                                className={`whitespace-nowrap rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold transition ${voiceEngine === 'streaming'
-                                  ? 'bg-[#141413] text-[#FAF8F4]'
-                                  : 'text-[#57534E]'
-                                  }`}
-                              >
-                                Instant Streaming
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setVoiceEngine('cloud-turbo')}
-                                aria-pressed={voiceEngine === 'cloud-turbo'}
-                                className={`whitespace-nowrap rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold transition ${voiceEngine === 'cloud-turbo'
-                                  ? 'bg-[#E85D2A] text-white'
-                                  : 'text-[#57534E]'
-                                  }`}
-                              >
-                                Cloud Turbo
-                              </button>
-                            </div>
-                          )}
 
                           {isListening && (
                             <button
