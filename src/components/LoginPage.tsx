@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
-import { ArrowRight, CheckCircle2, Phone, ShieldCheck, UserCheck } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Lock, Phone, ShieldCheck, UserCheck } from 'lucide-react';
 import { firebaseAuth, isFirebaseConfigured } from '../services/firebase';
+import { accountExists, createAccount, verifyPassword } from '../utils/authStore';
 import { LocalAuthUser } from './Header';
 
 interface LoginPageProps {
@@ -12,6 +13,7 @@ interface LoginPageProps {
 }
 
 type LoginTab = 'phone' | 'quick';
+type PhoneAuthMode = 'signin' | 'signup';
 type OtpMode = 'twilio' | 'demo';
 
 function formatGoogleAuthError(err: unknown): string {
@@ -31,7 +33,9 @@ function formatGoogleAuthError(err: unknown): string {
 
 export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPageProps) {
   const [tab, setTab] = useState<LoginTab>('phone');
-  const [phone, setPhone] = useState('9876543210');
+  const [phoneMode, setPhoneMode] = useState<PhoneAuthMode>('signin');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [otpMode, setOtpMode] = useState<OtpMode>('demo');
   const [isDemoMode, setIsDemoMode] = useState(false);
@@ -43,7 +47,55 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const handlePhoneSubmit = async (e: React.FormEvent) => {
+  const switchPhoneMode = (mode: PhoneAuthMode) => {
+    setPhoneMode(mode);
+    setOtpSent(false);
+    setOtp('');
+    setPassword('');
+    setError(null);
+    setSentNotice(null);
+    setIsDemoMode(false);
+  };
+
+  const handleSignInSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSentNotice(null);
+
+    const digits = phone.replace(/\D/g, '');
+    if (digits.length !== 10) {
+      setError('Enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+    if (!password) {
+      setError('Please enter your password.');
+      return;
+    }
+
+    if (!accountExists(digits)) {
+      setError('No account found for this number. Switch to Create Account.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const account = await verifyPassword(digits, password);
+      if (!account) {
+        setError('Incorrect password. Please try again.');
+        return;
+      }
+
+      onSuccess({
+        name: account.name,
+        phone: `+91 ${digits}`,
+        signedInAt: Date.now()
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSignUpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -52,6 +104,11 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
     if (!otpSent) {
       if (digits.length !== 10) {
         setError('Enter a valid 10-digit Indian mobile number.');
+        return;
+      }
+
+      if (accountExists(digits)) {
+        setError('An account already exists for this number. Switch to Sign In.');
         return;
       }
 
@@ -84,7 +141,6 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
         const errData = (await res.json().catch(() => ({}))) as { error?: string };
         setError(errData.error || 'Could not send OTP. Please try again.');
       } catch {
-        // Local offline / Docker zero-key fallback
         setOtpMode('demo');
         setIsDemoMode(true);
         setOtpSent(true);
@@ -93,6 +149,11 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
       } finally {
         setSubmitting(false);
       }
+      return;
+    }
+
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters long.');
       return;
     }
 
@@ -111,8 +172,9 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
         });
         const data = (await res.json().catch(() => ({}))) as { verified?: boolean; error?: string };
         if (res.ok && data.verified) {
+          const account = await createAccount(digits, password, phoneName.trim());
           onSuccess({
-            name: phoneName.trim() || `Citizen (${digits.slice(-4)})`,
+            name: account.name,
             phone: `+91 ${digits}`,
             signedInAt: Date.now()
           });
@@ -133,11 +195,17 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
       return;
     }
 
-    onSuccess({
-      name: phoneName.trim() || `Citizen (${digits.slice(-4)})`,
-      phone: `+91 ${digits}`,
-      signedInAt: Date.now()
-    });
+    setSubmitting(true);
+    try {
+      const account = await createAccount(digits, password, phoneName.trim());
+      onSuccess({
+        name: account.name,
+        phone: `+91 ${digits}`,
+        signedInAt: Date.now()
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleQuickSubmit = (e: React.FormEvent) => {
@@ -200,7 +268,9 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
             VaaniSetu
           </button>
           <p className="mt-1.5 text-xs text-[#57534E]">
-            Phone verification &amp; local citizen sign-in · Pre-fills your Civic Pass
+            {phoneMode === 'signin'
+              ? 'Sign in with your mobile number & password'
+              : 'Verify your number once via SMS OTP to create an account'}
           </p>
           {isDemoMode && (
             <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[#141413]/10 bg-white/75 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#57534E]">
@@ -210,7 +280,7 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
           )}
         </div>
 
-        {/* Two Simple Tabs */}
+        {/* Two Top Tabs: Phone vs Quick Citizen */}
         <div
           role="tablist"
           aria-label="Sign-In Method"
@@ -231,7 +301,7 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
             }`}
           >
             <Phone className="h-3.5 w-3.5" />
-            <span>Phone + OTP</span>
+            <span>Phone</span>
           </button>
 
           <button
@@ -272,83 +342,180 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
         )}
 
         {tab === 'phone' ? (
-          <form onSubmit={handlePhoneSubmit} className="mt-5 space-y-4">
-            <div>
-              <label className="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E]">
-                Mobile Number
-              </label>
-              <div className="mt-1.5 flex items-center rounded-xl border border-[#141413]/10 bg-white/75 px-3 py-2 backdrop-blur-md focus-within:border-[#141413]">
-                <span className="mr-2 font-mono text-xs font-bold text-[#57534E]">+91</span>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="9876543210"
-                  maxLength={10}
-                  disabled={otpSent && otpMode === 'twilio'}
-                  className="w-full bg-transparent font-mono text-sm font-semibold text-[#141413] outline-none disabled:opacity-60"
-                />
-              </div>
+          <div className="mt-5 space-y-4">
+            {/* 2-Mode Toggle: Sign In (default) | Create Account */}
+            <div
+              role="group"
+              aria-label="Phone Authentication Mode"
+              className="flex items-center justify-center gap-4 border-b border-[#141413]/10 pb-2.5 text-xs"
+            >
+              <button
+                type="button"
+                onClick={() => switchPhoneMode('signin')}
+                className={`font-semibold transition ${
+                  phoneMode === 'signin'
+                    ? 'text-[#141413] underline decoration-[#E85D2A] decoration-2 underline-offset-8'
+                    : 'text-[#57534E] hover:text-[#141413]'
+                }`}
+              >
+                Sign In
+              </button>
+              <span className="text-[#141413]/20">|</span>
+              <button
+                type="button"
+                onClick={() => switchPhoneMode('signup')}
+                className={`font-semibold transition ${
+                  phoneMode === 'signup'
+                    ? 'text-[#141413] underline decoration-[#E85D2A] decoration-2 underline-offset-8'
+                    : 'text-[#57534E] hover:text-[#141413]'
+                }`}
+              >
+                Create Account (OTP)
+              </button>
             </div>
 
-            {otpSent && (
-              <>
+            {phoneMode === 'signin' ? (
+              <form onSubmit={handleSignInSubmit} className="space-y-4">
                 <div>
                   <label className="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E]">
-                    Your Name (Optional)
+                    Mobile Number
                   </label>
-                  <input
-                    type="text"
-                    value={phoneName}
-                    onChange={(e) => setPhoneName(e.target.value)}
-                    placeholder="e.g., Kanimozhi / Arjun"
-                    className="mt-1.5 w-full rounded-xl border border-[#141413]/10 bg-white/75 px-3.5 py-2 text-sm font-medium text-[#141413] outline-none backdrop-blur-md focus:border-[#141413]"
-                  />
+                  <div className="mt-1.5 flex items-center rounded-xl border border-[#141413]/10 bg-white/75 px-3 py-2 backdrop-blur-md focus-within:border-[#141413]">
+                    <span className="mr-2 font-mono text-xs font-bold text-[#57534E]">+91</span>
+                    <input
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="9876543210"
+                      maxLength={10}
+                      className="w-full bg-transparent font-mono text-sm font-semibold text-[#141413] outline-none"
+                    />
+                  </div>
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between">
-                    <label className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E]">
-                      {otpMode === 'twilio' ? 'SMS OTP' : 'Demo OTP'}
-                    </label>
-                    {otpMode === 'demo' && (
-                      <span className="font-mono text-[10.5px] font-semibold text-[#157A54]">
-                        Demo code: 123456
-                      </span>
-                    )}
+                  <label className="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E]">
+                    Password
+                  </label>
+                  <div className="mt-1.5 flex items-center rounded-xl border border-[#141413]/10 bg-white/75 px-3 py-2 backdrop-blur-md focus-within:border-[#141413]">
+                    <Lock className="mr-2 h-3.5 w-3.5 text-[#57534E]" />
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      className="w-full bg-transparent text-sm font-medium text-[#141413] outline-none"
+                    />
                   </div>
-                  <input
-                    type="text"
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value)}
-                    placeholder={otpMode === 'twilio' ? '6-digit SMS code' : '123456'}
-                    maxLength={6}
-                    className="mt-1.5 w-full rounded-xl border border-[#141413]/10 bg-white/75 px-3.5 py-2 font-mono text-sm font-bold tracking-widest text-[#141413] outline-none backdrop-blur-md focus:border-[#141413]"
-                  />
                 </div>
-              </>
-            )}
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-[#E85D2A] px-5 py-2.5 text-sm font-bold text-white shadow-md transition hover:bg-[#d24f20] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {submitting ? (
-                <span>Please wait...</span>
-              ) : otpSent ? (
-                <>
-                  <CheckCircle2 className="h-4 w-4" />
-                  <span>Verify &amp; Sign In</span>
-                </>
-              ) : (
-                <>
-                  <span>Send SMS OTP</span>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="flex w-full items-center justify-center gap-2 rounded-full bg-[#E85D2A] px-5 py-2.5 text-sm font-bold text-white shadow-md transition hover:bg-[#d24f20] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <span>{submitting ? 'Signing in...' : 'Sign In'}</span>
                   <ArrowRight className="h-4 w-4" />
-                </>
-              )}
-            </button>
-          </form>
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleSignUpSubmit} className="space-y-4">
+                <div>
+                  <label className="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E]">
+                    Mobile Number
+                  </label>
+                  <div className="mt-1.5 flex items-center rounded-xl border border-[#141413]/10 bg-white/75 px-3 py-2 backdrop-blur-md focus-within:border-[#141413]">
+                    <span className="mr-2 font-mono text-xs font-bold text-[#57534E]">+91</span>
+                    <input
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="9876543210"
+                      maxLength={10}
+                      disabled={otpSent}
+                      className="w-full bg-transparent font-mono text-sm font-semibold text-[#141413] outline-none disabled:opacity-60"
+                    />
+                  </div>
+                </div>
+
+                {!otpSent && (
+                  <div>
+                    <label className="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E]">
+                      Your Name (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={phoneName}
+                      onChange={(e) => setPhoneName(e.target.value)}
+                      placeholder="e.g., Kanimozhi / Arjun"
+                      className="mt-1.5 w-full rounded-xl border border-[#141413]/10 bg-white/75 px-3.5 py-2 text-sm font-medium text-[#141413] outline-none backdrop-blur-md focus:border-[#141413]"
+                    />
+                  </div>
+                )}
+
+                {otpSent && (
+                  <>
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <label className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E]">
+                          {otpMode === 'twilio' ? 'SMS OTP' : 'Demo OTP'}
+                        </label>
+                        {otpMode === 'demo' && (
+                          <span className="font-mono text-[10.5px] font-semibold text-[#157A54]">
+                            Demo code: 123456
+                          </span>
+                        )}
+                      </div>
+                      <input
+                        type="text"
+                        value={otp}
+                        onChange={(e) => setOtp(e.target.value)}
+                        placeholder={otpMode === 'twilio' ? '6-digit SMS code' : '123456'}
+                        maxLength={6}
+                        className="mt-1.5 w-full rounded-xl border border-[#141413]/10 bg-white/75 px-3.5 py-2 font-mono text-sm font-bold tracking-widest text-[#141413] outline-none backdrop-blur-md focus:border-[#141413]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E]">
+                        Create Password (min 6 chars)
+                      </label>
+                      <div className="mt-1.5 flex items-center rounded-xl border border-[#141413]/10 bg-white/75 px-3 py-2 backdrop-blur-md focus-within:border-[#141413]">
+                        <Lock className="mr-2 h-3.5 w-3.5 text-[#57534E]" />
+                        <input
+                          type="password"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="Set a password for future logins"
+                          className="w-full bg-transparent text-sm font-medium text-[#141413] outline-none"
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="flex w-full items-center justify-center gap-2 rounded-full bg-[#E85D2A] px-5 py-2.5 text-sm font-bold text-white shadow-md transition hover:bg-[#d24f20] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {submitting ? (
+                    <span>Please wait...</span>
+                  ) : otpSent ? (
+                    <>
+                      <CheckCircle2 className="h-4 w-4" />
+                      <span>Verify &amp; Create Account</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Send SMS OTP</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  )}
+                </button>
+              </form>
+            )}
+          </div>
         ) : (
           <form onSubmit={handleQuickSubmit} className="mt-5 space-y-4">
             <div>
