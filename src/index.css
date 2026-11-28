@@ -11,19 +11,19 @@
     overflow-x: hidden;
   }
 
-  /* High-contrast solid selection that works on BOTH light and dark surfaces */
+  /* Calm, high-contrast soft slate-blue selection on light ivory surfaces */
   ::selection {
-    background-color: #E85D2A !important;
-    color: #FFFFFF !important;
-    -webkit-text-fill-color: #FFFFFF !important;
+    background-color: #DBEAFE !important;
+    color: #0F172A !important;
+    -webkit-text-fill-color: #0F172A !important;
   }
 
   ::-moz-selection {
-    background-color: #E85D2A !important;
-    color: #FFFFFF !important;
+    background-color: #DBEAFE !important;
+    color: #0F172A !important;
   }
 
-  /* Inverted crisp selection specifically for dark-ink cards & buttons */
+  /* Crisp inverted ivory selection on dark-ink cards & buttons */
   .dark-surface ::selection,
   .dark-surface::selection,
   [class*="bg-[#141413]"] ::selection,
