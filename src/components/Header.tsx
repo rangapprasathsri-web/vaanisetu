@@ -4,6 +4,7 @@ import { LOCALE_PACKS, SUPPORTED_LANGUAGES } from '../locales';
 import { LanguageCode } from '../types';
 
 export interface LocalAuthUser {
+  uid?: string;
   name: string;
   phone?: string;
   state?: string;

@@ -29,6 +29,7 @@ import {
   loadSessionFromIndexedDb,
   saveSessionToIndexedDb
 } from './services/db';
+import { signOutFirebase } from './services/firebase';
 import { generatePersonaPdf } from './services/pdfGenerator';
 import {
   checkCloudTurboAvailable,
@@ -460,6 +461,7 @@ export function App() {
   }, []);
 
   const handleSignOut = useCallback(() => {
+    void signOutFirebase();
     try {
       localStorage.removeItem(AUTH_STORAGE_KEY);
     } catch {

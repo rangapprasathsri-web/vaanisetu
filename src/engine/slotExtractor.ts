@@ -171,7 +171,7 @@ const CROP_RULES: Array<{ canonical: string; patterns: RegExp[] }> = [
 
 const TRADE_RULES: Array<{ canonical: string; patterns: RegExp[] }> = [
   { canonical: 'Carpenter', patterns: [/\bcarpenter\b/i, /\bwoodwork\b/i, /தச்சர்/u, /बढ़ई/u] },
-  { canonical: 'Tailor', patterns: [/\btailor\b/i, /\bstitching\b/i, /தையல்(?:காரர்)?/u, /दर्जी/u] },
+  { canonical: 'Tailor', patterns: [/\btailor(?:ing|s)?\b/i, /\bstitch(?:ing)?\b/i, /\bdarzi\b/i, /\bthaiyal\b/i, /தையல்(?:காரர்)?/u, /दर्जी/u] },
   { canonical: 'Potter', patterns: [/\bpotter\b/i, /\bpottery\b/i, /குயவர்/u, /कुम्हार/u] },
   { canonical: 'Barber', patterns: [/\bbarber\b/i, /\bhaircut\b/i, /நாவிதர்|முடி\s*திருத்துபவர்/u, /नाई/u] },
   { canonical: 'Blacksmith', patterns: [/\bblacksmith\b/i, /கொல்லர்/u, /लोहार/u] },
@@ -539,6 +539,11 @@ export function extractSlotsFromUtterance(
       trimmed
     );
 
+  const hasExplicitArtisanSignal =
+    extractedSlots.includes('tradeType') ||
+    extractedSlots.includes('familyInGovtService') ||
+    /\b(?:pm\s*vishwakarma|vishwakarma|mudra|svanidhi|artisan)\b/i.test(trimmed);
+
   let detectedCategory: ScreeningCategory | null = null;
   if (
     extractedSlots.includes('landholdingAcres') ||
@@ -548,10 +553,10 @@ export function extractSlotsFromUtterance(
     detectedCategory = 'farmer';
   } else if (hasStudentSignal && !hasExplicitStartupSignal) {
     detectedCategory = 'student';
+  } else if (hasExplicitArtisanSignal) {
+    detectedCategory = 'artisan';
   } else if (extractedSlots.includes('sector') || hasExplicitStartupSignal) {
     detectedCategory = 'startup';
-  } else if (extractedSlots.includes('tradeType') || extractedSlots.includes('familyInGovtService')) {
-    detectedCategory = 'artisan';
   } else if (extractedSlots.includes('state') || extractedSlots.includes('familyIncome') || extractedSlots.includes('age')) {
     detectedCategory = 'general';
   }

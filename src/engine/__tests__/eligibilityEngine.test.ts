@@ -247,6 +247,14 @@ describe('VaaniSetu Multilingual & Code-Mixed Slot Extraction', () => {
     expect(teluguFarmerRes.updatedProfile.landholdingAcres).toBe(3);
     expect(teluguFarmerRes.updatedProfile.cropType).toBe('Paddy / Rice');
     expect(teluguFarmerRes.updatedProfile.familyIncome).toBe(150000);
+
+    const tailoringRes = extractSlotsFromUtterance(
+      'I run a tailoring shop, PM Vishwakarma loan venum, age 28',
+      { ...EMPTY_PROFILE }
+    );
+    expect(tailoringRes.detectedCategory).toBe('artisan');
+    expect(tailoringRes.updatedProfile.tradeType).toBe('Tailor');
+    expect(tailoringRes.updatedProfile.age).toBe(28);
   });
 });
 
