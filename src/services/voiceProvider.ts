@@ -1,4 +1,4 @@
-export type VoiceEngineKind = 'whisper' | 'web-speech';
+export type VoiceEngineKind = 'streaming' | 'cloud-turbo';
 
 export interface VoiceListenCallbacks {
   lang: string;
@@ -6,7 +6,6 @@ export interface VoiceListenCallbacks {
   onFinal: (text: string, confidence: number) => void;
   onError: (reason: string) => void;
   onEnd: () => void;
-  onModelProgress?: (progressPercent: number | null) => void;
 }
 
 export interface VoiceSpeakHooks {
@@ -14,11 +13,6 @@ export interface VoiceSpeakHooks {
   onEnd?: () => void;
 }
 
-/**
- * Swappable Voice Provider Interface
- * Supports both in-browser quantized multilingual Whisper (Web Worker) and
- * continuous native Web Speech API with zero secret keys.
- */
 export interface VoiceProvider {
   readonly id: string;
   readonly displayName: string;
@@ -123,13 +117,18 @@ export function stopWebSynthesis(): void {
 }
 
 /**
- * Continuous Web Speech API provider — accumulates full-utterance transcript
- * across pauses until the user clicks Done Speaking / stops capture.
+ * Wispr-Style Zero-Key Streaming Voice Accumulator
+ * - continuous = true, interimResults = true
+ * - Auto-restarts on browser silence cutoff while isUserRecording === true
+ * - Streams live finalTranscript + interimTranscript to UI
+ * - Only finalizes when the user taps Stop / Done Speaking
  */
-export class WebSpeechVoiceProvider implements VoiceProvider {
-  readonly id = 'web-speech-native';
-  readonly displayName = 'Instant Browser Mic (Web Speech API)';
+export class StreamingVoiceProvider implements VoiceProvider {
+  readonly id = 'streaming-accumulator';
+  readonly displayName = 'Instant Streaming Mic (Zero-Key)';
+
   private activeRecognition: SpeechRecognitionInstance | null = null;
+  private isUserRecording = false;
 
   isSupported(): boolean {
     return getSpeechRecognitionCtor() !== null;
@@ -139,78 +138,128 @@ export class WebSpeechVoiceProvider implements VoiceProvider {
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
       callbacks.onError(
-        'Web Speech API unavailable in this browser — switch to Multilingual AI (Local Whisper) or use Sample Voice Scripts.'
+        'Live microphone SpeechRecognition is unavailable in this browser — use Sample Voice Scripts or text input.'
       );
       callbacks.onEnd();
       return () => {};
     }
 
-    const recognition = new Ctor();
-    recognition.lang = callbacks.lang;
-    recognition.interimResults = true;
-    recognition.continuous = true;
-    recognition.maxAlternatives = 1;
-    this.activeRecognition = recognition;
-
-    let accumulatedTranscript = '';
+    this.isUserRecording = true;
+    let finalTranscript = '';
+    let latestInterim = '';
     let confidenceSum = 0;
     let confidenceCount = 0;
-    let finalized = false;
+    let hasEnded = false;
 
-    recognition.onresult = (event) => {
-      let fullText = '';
-      confidenceSum = 0;
-      confidenceCount = 0;
+    const launchSession = () => {
+      if (!this.isUserRecording || hasEnded) return;
 
-      for (let i = 0; i < event.results.length; i++) {
-        const result = event.results[i];
-        if (result[0]) {
-          fullText += (fullText ? ' ' : '') + result[0].transcript.trim();
-          if (typeof result[0].confidence === 'number' && result[0].confidence > 0) {
-            confidenceSum += result[0].confidence;
-            confidenceCount += 1;
+      const recognition = new Ctor();
+      recognition.lang = callbacks.lang;
+      recognition.interimResults = true;
+      recognition.continuous = true;
+      recognition.maxAlternatives = 1;
+      this.activeRecognition = recognition;
+
+      let sessionFinal = '';
+
+      recognition.onresult = (event) => {
+        let finalizedInSession = '';
+        let interimInSession = '';
+        const startIndex = event.resultIndex ?? 0;
+
+        for (let i = 0; i < event.results.length; i++) {
+          const result = event.results[i];
+          const alt = result[0];
+          if (!alt) continue;
+          const chunk = alt.transcript.trim();
+          if (!chunk) continue;
+
+          if (result.isFinal) {
+            finalizedInSession += (finalizedInSession ? ' ' : '') + chunk;
+            if (i >= startIndex && typeof alt.confidence === 'number' && alt.confidence > 0) {
+              confidenceSum += alt.confidence;
+              confidenceCount += 1;
+            }
+          } else {
+            interimInSession += (interimInSession ? ' ' : '') + chunk;
           }
         }
-      }
 
-      accumulatedTranscript = fullText.trim();
-      if (accumulatedTranscript) {
-        callbacks.onInterim(accumulatedTranscript);
+        if (finalizedInSession) {
+          sessionFinal = finalizedInSession;
+        }
+        latestInterim = interimInSession;
+
+        const combinedLive = [finalTranscript, sessionFinal, latestInterim]
+          .filter(Boolean)
+          .join(' ')
+          .trim();
+
+        if (combinedLive) {
+          callbacks.onInterim(combinedLive);
+        }
+      };
+
+      recognition.onerror = (event) => {
+        if (event.error === 'no-speech' || event.error === 'aborted') {
+          return;
+        }
+        this.isUserRecording = false;
+        hasEnded = true;
+        this.activeRecognition = null;
+        callbacks.onError(
+          event.error === 'not-allowed'
+            ? 'Microphone permission denied — Sample Voice Scripts and text input work seamlessly.'
+            : `Microphone error (${event.error}) — try again or use Sample Voice Scripts.`
+        );
+        callbacks.onEnd();
+      };
+
+      recognition.onend = () => {
+        if (sessionFinal) {
+          finalTranscript = [finalTranscript, sessionFinal].filter(Boolean).join(' ').trim();
+          sessionFinal = '';
+        }
+
+        if (this.isUserRecording && !hasEnded) {
+          // Browser stopped due to silence pause; seamlessly restart to capture complete query
+          window.setTimeout(launchSession, 60);
+          return;
+        }
+
+        this.activeRecognition = null;
+        if (!hasEnded) {
+          hasEnded = true;
+          const completeText = [finalTranscript, latestInterim].filter(Boolean).join(' ').trim();
+          if (completeText) {
+            const avgConfidence =
+              confidenceCount > 0 ? confidenceSum / confidenceCount : 0.92;
+            callbacks.onFinal(completeText, avgConfidence);
+          }
+          callbacks.onEnd();
+        }
+      };
+
+      try {
+        recognition.start();
+      } catch {
+        this.isUserRecording = false;
+        this.activeRecognition = null;
+        if (!hasEnded) {
+          hasEnded = true;
+          callbacks.onError('Could not start microphone — use Sample Voice Scripts or text input.');
+          callbacks.onEnd();
+        }
       }
     };
 
-    recognition.onerror = (event) => {
-      if (event.error === 'no-speech') return;
-      callbacks.onError(
-        event.error === 'not-allowed'
-          ? 'Microphone permission denied — Sample Voice Scripts and manual editing work seamlessly.'
-          : `Microphone capture error (${event.error}) — try Local Whisper or Sample Voice Scripts.`
-      );
-    };
-
-    recognition.onend = () => {
-      this.activeRecognition = null;
-      if (!finalized && accumulatedTranscript) {
-        finalized = true;
-        const avgConfidence =
-          confidenceCount > 0 ? confidenceSum / confidenceCount : 0.9;
-        callbacks.onFinal(accumulatedTranscript, avgConfidence);
-      }
-      callbacks.onEnd();
-    };
-
-    try {
-      recognition.start();
-    } catch {
-      this.activeRecognition = null;
-      callbacks.onError('Could not start microphone — use Local Whisper or Sample Voice Scripts.');
-      callbacks.onEnd();
-    }
-
+    launchSession();
     return () => this.stopListening();
   }
 
   stopListening(): void {
+    this.isUserRecording = false;
     try {
       this.activeRecognition?.stop();
     } catch {
@@ -231,117 +280,31 @@ export class WebSpeechVoiceProvider implements VoiceProvider {
   }
 }
 
-async function decodeAndResampleTo16kHz(blob: Blob): Promise<Float32Array> {
-  const arrayBuffer = await blob.arrayBuffer();
-  const AudioCtx =
-    window.AudioContext ||
-    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  const audioCtx = new AudioCtx();
-  try {
-    const decoded = await audioCtx.decodeAudioData(arrayBuffer);
-    const targetSampleRate = 16000;
-    const frameCount = Math.max(1, Math.ceil(decoded.duration * targetSampleRate));
-    const offlineCtx = new OfflineAudioContext(1, frameCount, targetSampleRate);
-    const source = offlineCtx.createBufferSource();
-    source.buffer = decoded;
-    source.connect(offlineCtx.destination);
-    source.start(0);
-    const rendered = await offlineCtx.startRendering();
-    return rendered.getChannelData(0);
-  } finally {
-    await audioCtx.close().catch(() => {});
-  }
-}
-
 /**
- * In-Browser Multilingual Whisper Engine (Web Worker + 16kHz Mono Resampling)
- * Captures full utterances without cutting off on pauses and transcribes
- * Tamil+English, Hindi+English, and other Indian languages offline.
+ * Optional Cloud Turbo Provider (/api/transcribe -> Groq Whisper Large v3 Turbo / Sarvam Saaras)
+ * Records full audio via MediaRecorder and transcribes in ~300-500ms on Vercel when keys exist.
  */
-export class WhisperVoiceProvider implements VoiceProvider {
-  readonly id = 'whisper-local-onnx';
-  readonly displayName = 'Multilingual AI (Local Whisper)';
+export class CloudTurboVoiceProvider implements VoiceProvider {
+  readonly id = 'cloud-turbo';
+  readonly displayName = 'Cloud Turbo (Whisper v3 / Sarvam)';
 
-  private worker: Worker | null = null;
   private mediaRecorder: MediaRecorder | null = null;
   private mediaStream: MediaStream | null = null;
-  private activeCallbacks: VoiceListenCallbacks | null = null;
-  private modelReady = false;
 
   isSupported(): boolean {
     return (
       typeof window !== 'undefined' &&
-      typeof Worker !== 'undefined' &&
       typeof navigator !== 'undefined' &&
       Boolean(navigator.mediaDevices?.getUserMedia) &&
       typeof MediaRecorder !== 'undefined'
     );
   }
 
-  private ensureWorker(onProgress?: (pct: number | null) => void): Worker {
-    if (!this.worker) {
-      this.worker = new Worker(new URL('../workers/whisperWorker.ts', import.meta.url), {
-        type: 'module'
-      });
-    }
-
-    this.worker.onmessage = (event: MessageEvent) => {
-      const msg = event.data as {
-        type?: string;
-        progress?: number;
-        text?: string;
-        error?: string;
-      };
-
-      if (msg.type === 'progress' && typeof msg.progress === 'number') {
-        onProgress?.(msg.progress);
-        this.activeCallbacks?.onModelProgress?.(msg.progress);
-      } else if (msg.type === 'ready') {
-        this.modelReady = true;
-        onProgress?.(null);
-        this.activeCallbacks?.onModelProgress?.(null);
-      } else if (msg.type === 'result') {
-        const text = (msg.text || '').trim();
-        const cb = this.activeCallbacks;
-        this.activeCallbacks = null;
-        if (text) {
-          cb?.onFinal(text, 0.94);
-        } else {
-          cb?.onError('No speech detected in recording — please try speaking clearly or use Sample Scripts.');
-        }
-        cb?.onEnd();
-      } else if (msg.type === 'error') {
-        const cb = this.activeCallbacks;
-        this.activeCallbacks = null;
-        onProgress?.(null);
-        cb?.onModelProgress?.(null);
-        cb?.onError(msg.error || 'Local Whisper transcription failed.');
-        cb?.onEnd();
-      }
-    };
-
-    return this.worker;
-  }
-
-  preload(onProgress?: (pct: number | null) => void): void {
-    if (!this.isSupported() || this.modelReady) return;
-    const worker = this.ensureWorker(onProgress);
-    worker.postMessage({ type: 'preload' });
-  }
-
   startListening(callbacks: VoiceListenCallbacks): () => void {
     if (!this.isSupported()) {
-      callbacks.onError(
-        'Microphone recording unavailable in this browser — use Sample Voice Scripts or text input.'
-      );
+      callbacks.onError('Microphone recording unavailable in this browser.');
       callbacks.onEnd();
       return () => {};
-    }
-
-    this.activeCallbacks = callbacks;
-    const worker = this.ensureWorker(callbacks.onModelProgress);
-    if (!this.modelReady) {
-      worker.postMessage({ type: 'preload' });
     }
 
     const chunks: BlobPart[] = [];
@@ -366,33 +329,47 @@ export class WhisperVoiceProvider implements VoiceProvider {
           this.releaseStream();
           this.mediaRecorder = null;
           if (chunks.length === 0) {
-            this.activeCallbacks = null;
             callbacks.onEnd();
             return;
           }
 
-          callbacks.onInterim('Transcribing full utterance locally...');
+          callbacks.onInterim('Transcribing via Cloud Turbo...');
           try {
             const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
-            const audio16k = await decodeAndResampleTo16kHz(blob);
-            worker.postMessage({ type: 'transcribe', id: `utt-${Date.now()}`, audio: audio16k }, [
-              audio16k.buffer
-            ]);
+            const form = new FormData();
+            form.append('file', blob, 'utterance.webm');
+            form.append('language', callbacks.lang);
+
+            const res = await fetch('/api/transcribe', {
+              method: 'POST',
+              body: form
+            });
+
+            if (!res.ok) {
+              callbacks.onError('Cloud Turbo unavailable (no server keys) — switch to Instant Streaming Mic.');
+              callbacks.onEnd();
+              return;
+            }
+
+            const data = (await res.json()) as { text?: string };
+            const text = (data.text || '').trim();
+            if (text) {
+              callbacks.onFinal(text, 0.96);
+            } else {
+              callbacks.onError('No speech detected — please try again.');
+            }
           } catch {
-            this.activeCallbacks = null;
-            callbacks.onError('Could not decode microphone audio — try Instant Browser Mic or Sample Scripts.');
+            callbacks.onError('Cloud Turbo request failed — switch to Instant Streaming Mic.');
+          } finally {
             callbacks.onEnd();
           }
         };
 
-        recorder.start(250);
-        callbacks.onInterim('Listening… speak freely, tap Done Speaking when finished.');
+        recorder.start(200);
+        callbacks.onInterim('Recording… tap Done Speaking when finished.');
       })
       .catch(() => {
-        this.activeCallbacks = null;
-        callbacks.onError(
-          'Microphone permission denied — Sample Voice Scripts and manual editing work seamlessly.'
-        );
+        callbacks.onError('Microphone permission denied — Sample Voice Scripts work seamlessly.');
         callbacks.onEnd();
       });
 
@@ -430,11 +407,22 @@ export class WhisperVoiceProvider implements VoiceProvider {
   }
 }
 
-export const whisperVoiceProvider = new WhisperVoiceProvider();
-export const webSpeechVoiceProvider = new WebSpeechVoiceProvider();
-
-export function createVoiceProvider(kind: VoiceEngineKind = 'whisper'): VoiceProvider {
-  return kind === 'web-speech' ? webSpeechVoiceProvider : whisperVoiceProvider;
+export async function checkCloudTurboAvailable(): Promise<boolean> {
+  try {
+    const res = await fetch('/api/transcribe', { method: 'GET' });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { available?: boolean };
+    return Boolean(data.available);
+  } catch {
+    return false;
+  }
 }
 
-export const defaultVoiceProvider: VoiceProvider = whisperVoiceProvider;
+export const streamingVoiceProvider = new StreamingVoiceProvider();
+export const cloudTurboVoiceProvider = new CloudTurboVoiceProvider();
+
+export function createVoiceProvider(kind: VoiceEngineKind = 'streaming'): VoiceProvider {
+  return kind === 'cloud-turbo' ? cloudTurboVoiceProvider : streamingVoiceProvider;
+}
+
+export const defaultVoiceProvider: VoiceProvider = streamingVoiceProvider;

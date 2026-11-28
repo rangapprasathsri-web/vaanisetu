@@ -46,7 +46,7 @@ export function VerificationExportCard({
   const caseNumber = buildCaseId(profile);
 
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-[#141413] bg-[#141413] text-[#FAF8F4] shadow-editorial-hover">
+    <div className="dark-surface relative overflow-hidden rounded-3xl border border-[#141413] bg-[#141413] text-[#FAF8F4] shadow-editorial-hover">
       {/* Top Ticket Header */}
       <div className="p-6 pb-5">
         <div className="flex flex-wrap items-center justify-between gap-2">

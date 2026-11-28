@@ -9,7 +9,6 @@
     "preview": "vite preview --port 3000"
   },
   "dependencies": {
-    "@huggingface/transformers": "^4.3.2",
     "framer-motion": "^12.0.0",
     "jspdf": "^2.5.2",
     "lucide-react": "^0.468.0",

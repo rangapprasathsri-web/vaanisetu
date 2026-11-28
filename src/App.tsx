@@ -31,6 +31,7 @@ import {
 } from './services/db';
 import { generatePersonaPdf } from './services/pdfGenerator';
 import {
+  checkCloudTurboAvailable,
   createVoiceProvider,
   defaultVoiceProvider,
   VoiceEngineKind
@@ -129,8 +130,9 @@ export function App() {
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [voiceState, setVoiceState] = useState<VoiceState>('idle');
-  const [voiceEngine, setVoiceEngine] = useState<VoiceEngineKind>('whisper');
-  const [modelProgress, setModelProgress] = useState<number | null>(null);
+  const [voiceEngine, setVoiceEngine] = useState<VoiceEngineKind>('streaming');
+  const [cloudTurboAvailable, setCloudTurboAvailable] = useState(false);
+  const [speechLocale, setSpeechLocale] = useState<'ta-IN' | 'hi-IN' | 'en-IN'>('en-IN');
   const [interimText, setInterimText] = useState('');
   const [micError, setMicError] = useState<string | null>(null);
   const [recentlyUpdatedSlots, setRecentlyUpdatedSlots] = useState<SlotKey[]>([]);
@@ -167,6 +169,20 @@ export function App() {
     if (!hydrated) return;
     void saveSessionToIndexedDb(session);
   }, [session, hydrated]);
+
+  useEffect(() => {
+    setSpeechLocale(locale.meta.speechLang as 'ta-IN' | 'hi-IN' | 'en-IN');
+  }, [locale.meta.speechLang]);
+
+  useEffect(() => {
+    let active = true;
+    void checkCloudTurboAvailable().then((avail) => {
+      if (active) setCloudTurboAvailable(avail);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const onOnline = () => setIsBrowserOnline(true);
@@ -228,11 +244,9 @@ export function App() {
       if (!text) return;
 
       const confPercent = Math.round(confidenceRatio * 100);
-      setVoiceState('processing');
       setInterimText('');
 
-      window.setTimeout(() => {
-        setSession((prev) => {
+      setSession((prev) => {
           const activeLocale = LOCALE_PACKS[prev.language];
           const result = extractSlotsFromUtterance(text, prev.profile);
 
@@ -311,7 +325,6 @@ export function App() {
             transcript: [...prev.transcript, userEntry]
           };
         });
-      }, 220);
     },
     [speakAndUpdateState, triggerSlotPulse]
   );
@@ -320,7 +333,7 @@ export function App() {
     if (voiceState === 'listening') {
       abortMicRef.current?.();
       abortMicRef.current = null;
-      setVoiceState(voiceEngine === 'whisper' ? 'processing' : 'idle');
+      setVoiceState(voiceEngine === 'cloud-turbo' ? 'processing' : 'idle');
       return;
     }
 
@@ -330,12 +343,15 @@ export function App() {
     setInterimText('');
 
     abortMicRef.current = activeVoiceProvider.startListening({
-      lang: locale.meta.speechLang,
+      lang: speechLocale,
       onInterim: (text) => setInterimText(text),
-      onModelProgress: (pct) => setModelProgress(pct),
       onFinal: (finalText, confidence) => {
         abortMicRef.current = null;
-        processUtterance(finalText, voiceEngine === 'whisper' ? 'Whisper AI' : locale.meta.badge, confidence);
+        processUtterance(
+          finalText,
+          voiceEngine === 'cloud-turbo' ? 'Cloud Turbo' : locale.meta.badge,
+          confidence
+        );
       },
       onError: (reason) => {
         abortMicRef.current = null;
@@ -347,7 +363,14 @@ export function App() {
         setVoiceState((curr) => (curr === 'listening' ? 'idle' : curr));
       }
     });
-  }, [voiceState, voiceEngine, activeVoiceProvider, locale.meta.speechLang, locale.meta.badge, processUtterance]);
+  }, [
+    voiceState,
+    voiceEngine,
+    activeVoiceProvider,
+    speechLocale,
+    locale.meta.badge,
+    processUtterance
+  ]);
 
   const handleSampleChip = useCallback(
     (chip: UniversalSampleChip) => {
@@ -588,38 +611,71 @@ export function App() {
                   onClick={startCapture}
                 />
 
-                {/* Engine Toggle Pill (Local Whisper vs Instant Browser Mic) */}
+                {/* 1-Tap Speech Locale Pill + Optional Cloud Turbo Toggle */}
                 <div className="mt-6 flex flex-col items-center gap-2.5">
                   <div
                     role="group"
-                    aria-label="Speech Recognition Engine"
+                    aria-label="Spoken Language Recognition"
                     className="inline-flex items-center rounded-full border border-[#141413]/10 bg-white/75 p-0.5 backdrop-blur-md"
                   >
-                    <button
-                      type="button"
-                      onClick={() => setVoiceEngine('whisper')}
-                      aria-pressed={voiceEngine === 'whisper'}
-                      className={`whitespace-nowrap rounded-full px-3 py-1 font-mono text-[10.5px] font-semibold transition ${
-                        voiceEngine === 'whisper'
-                          ? 'bg-[#141413] text-[#FAF8F4]'
-                          : 'text-[#57534E] hover:text-[#141413]'
-                      }`}
-                    >
-                      Multilingual AI (Local Whisper)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setVoiceEngine('web-speech')}
-                      aria-pressed={voiceEngine === 'web-speech'}
-                      className={`whitespace-nowrap rounded-full px-3 py-1 font-mono text-[10.5px] font-semibold transition ${
-                        voiceEngine === 'web-speech'
-                          ? 'bg-[#141413] text-[#FAF8F4]'
-                          : 'text-[#57534E] hover:text-[#141413]'
-                      }`}
-                    >
-                      Instant Browser Mic
-                    </button>
+                    {(
+                      [
+                        { code: 'ta-IN', label: 'Tamil+EN' },
+                        { code: 'hi-IN', label: 'Hindi+EN' },
+                        { code: 'en-IN', label: 'English' }
+                      ] as const
+                    ).map((item) => {
+                      const active = speechLocale === item.code;
+                      return (
+                        <button
+                          key={item.code}
+                          type="button"
+                          onClick={() => setSpeechLocale(item.code)}
+                          aria-pressed={active}
+                          className={`whitespace-nowrap rounded-full px-3 py-1 font-mono text-[10.5px] font-semibold transition ${
+                            active
+                              ? 'bg-[#141413] text-[#FAF8F4]'
+                              : 'text-[#57534E] hover:text-[#141413]'
+                          }`}
+                        >
+                          {item.label}
+                        </button>
+                      );
+                    })}
                   </div>
+
+                  {cloudTurboAvailable && (
+                    <div
+                      role="group"
+                      aria-label="Transcription Engine"
+                      className="inline-flex items-center rounded-full border border-[#141413]/10 bg-white/70 p-0.5 backdrop-blur-md"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setVoiceEngine('streaming')}
+                        aria-pressed={voiceEngine === 'streaming'}
+                        className={`whitespace-nowrap rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold transition ${
+                          voiceEngine === 'streaming'
+                            ? 'bg-[#141413] text-[#FAF8F4]'
+                            : 'text-[#57534E]'
+                        }`}
+                      >
+                        Instant Streaming
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setVoiceEngine('cloud-turbo')}
+                        aria-pressed={voiceEngine === 'cloud-turbo'}
+                        className={`whitespace-nowrap rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold transition ${
+                          voiceEngine === 'cloud-turbo'
+                            ? 'bg-[#E85D2A] text-white'
+                            : 'text-[#57534E]'
+                        }`}
+                      >
+                        Cloud Turbo
+                      </button>
+                    </div>
+                  )}
 
                   {isListening && (
                     <button
@@ -627,21 +683,18 @@ export function App() {
                       onClick={startCapture}
                       className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#141413] px-4 py-1.5 font-mono text-[11px] font-bold text-[#FAF8F4] shadow-sm transition hover:bg-[#E85D2A]"
                     >
-                      <span>Done Speaking</span>
+                      <span>Done Speaking · Process</span>
                     </button>
-                  )}
-
-                  {modelProgress !== null && (
-                    <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[#E85D2A]/25 bg-white/85 px-3 py-1 font-mono text-[10.5px] font-semibold text-[#E85D2A]">
-                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#E85D2A]" />
-                      Loading Multilingual Voice AI ({modelProgress}%)...
-                    </span>
                   )}
                 </div>
 
                 {(interimText || micError) && (
-                  <p className="mt-4 text-xs font-medium text-[#57534E]" aria-live="polite">
-                    {micError || interimText}
+                  <p className="mt-4 text-xs font-medium text-[#141413]" aria-live="polite">
+                    {micError ? (
+                      <span className="text-[#9A3311]">{micError}</span>
+                    ) : (
+                      <span>“{renderFillerAnnotatedText(interimText)}”</span>
+                    )}
                   </p>
                 )}
 
@@ -722,33 +775,33 @@ export function App() {
                   <div className="flex flex-wrap items-center gap-2">
                     <div
                       role="group"
-                      aria-label="Speech Recognition Engine"
+                      aria-label="Spoken Language Recognition"
                       className="inline-flex items-center rounded-full border border-[#E5E0D5] bg-[#FAF8F4] p-0.5"
                     >
-                      <button
-                        type="button"
-                        onClick={() => setVoiceEngine('whisper')}
-                        aria-pressed={voiceEngine === 'whisper'}
-                        className={`whitespace-nowrap rounded-full px-2.5 py-1 font-mono text-[10px] font-semibold transition ${
-                          voiceEngine === 'whisper'
-                            ? 'bg-[#141413] text-[#FAF8F4]'
-                            : 'text-[#57534E] hover:text-[#141413]'
-                        }`}
-                      >
-                        Whisper AI
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setVoiceEngine('web-speech')}
-                        aria-pressed={voiceEngine === 'web-speech'}
-                        className={`whitespace-nowrap rounded-full px-2.5 py-1 font-mono text-[10px] font-semibold transition ${
-                          voiceEngine === 'web-speech'
-                            ? 'bg-[#141413] text-[#FAF8F4]'
-                            : 'text-[#57534E] hover:text-[#141413]'
-                        }`}
-                      >
-                        Browser Mic
-                      </button>
+                      {(
+                        [
+                          { code: 'ta-IN', label: 'Tamil+EN' },
+                          { code: 'hi-IN', label: 'Hindi+EN' },
+                          { code: 'en-IN', label: 'English' }
+                        ] as const
+                      ).map((item) => {
+                        const active = speechLocale === item.code;
+                        return (
+                          <button
+                            key={item.code}
+                            type="button"
+                            onClick={() => setSpeechLocale(item.code)}
+                            aria-pressed={active}
+                            className={`whitespace-nowrap rounded-full px-2.5 py-1 font-mono text-[10px] font-semibold transition ${
+                              active
+                                ? 'bg-[#141413] text-[#FAF8F4]'
+                                : 'text-[#57534E] hover:text-[#141413]'
+                            }`}
+                          >
+                            {item.label}
+                          </button>
+                        );
+                      })}
                     </div>
 
                     <button
@@ -783,15 +836,6 @@ export function App() {
                     </button>
                   </div>
                 </div>
-
-                {modelProgress !== null && (
-                  <div className="mt-3">
-                    <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[#E85D2A]/25 bg-[#E85D2A]/8 px-3 py-1 font-mono text-[10.5px] font-semibold text-[#E85D2A]">
-                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#E85D2A]" />
-                      Loading Multilingual Voice AI ({modelProgress}%)...
-                    </span>
-                  </div>
-                )}
 
                 {micError && (
                   <p className="mt-3 text-xs font-medium text-[#9A3311]" role="status">
