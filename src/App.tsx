@@ -36,6 +36,7 @@ import {
   createVoiceProvider,
   defaultVoiceProvider,
   detectTranscriptLanguage,
+  normalizeSpeechTranscript,
   VoiceEngineKind
 } from './services/voiceProvider';
 import {
@@ -237,7 +238,7 @@ export function App() {
 
   const processUtterance = useCallback(
     (rawText: string, langTag?: string, confidenceRatio = 0.94) => {
-      const text = rawText.trim();
+      const text = normalizeSpeechTranscript(rawText);
       if (!text) return;
 
       const resolvedLang = langTag || detectTranscriptLanguage(text);
@@ -776,9 +777,9 @@ export function App() {
                     <button
                       type="button"
                       onClick={handleStartOver}
-                      className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-1.5 font-mono text-[11px] font-medium text-[#57534E] transition hover:text-[#141413]"
+                      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#141413]/20 bg-white px-4 py-2 text-xs font-bold text-[#141413] shadow-sm transition hover:border-[#E85D2A] hover:bg-[#E85D2A] hover:text-white"
                     >
-                      <RotateCcw className="h-3 w-3" />
+                      <RotateCcw className="h-3.5 w-3.5" />
                       <span>Start over</span>
                     </button>
                   </div>

@@ -143,6 +143,59 @@ export function stopWebSynthesis(): void {
 }
 
 /**
+ * Post-processes Indian-accent STT output to fix common mishearings and collapse
+ * accidental consecutive duplicate phrases emitted by mobile SpeechRecognition.
+ */
+export function normalizeSpeechTranscript(raw: string): string {
+  let cleaned = raw.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return '';
+
+  // Collapse immediate consecutive duplicate 1-4 word phrases (case-insensitive)
+  cleaned = cleaned.replace(/\b([a-zA-Z0-9]+(?:\s+[a-zA-Z0-9]+){0,3})(?:\s+\1\b)+/gi, '$1');
+
+  // Common Indian-accent ASR domain normalizations
+  cleaned = cleaned
+    .replace(/\bgovernment\s+(?:of\s+)?(?:themes?|teams?|seems?)\b/gi, 'government schemes')
+    .replace(/\btamil\s*nadu\b|\btamilnadu\b/gi, 'Tamil Nadu')
+    .replace(/\bpm\s*kissan\b/gi, 'PM-KISAN')
+    .replace(/\b(?:vishwa\s*karma|viswakarma)\b/gi, 'Vishwakarma');
+
+  return cleaned.trim();
+}
+
+/**
+ * Deduplicates cumulative or overlapping transcript chunks across SpeechRecognition events.
+ */
+export function mergeDeduplicatedTranscript(existing: string, incoming: string): string {
+  const prev = existing.replace(/\s+/g, ' ').trim();
+  const next = incoming.replace(/\s+/g, ' ').trim();
+  if (!prev) return next;
+  if (!next) return prev;
+
+  const prevLower = prev.toLowerCase();
+  const nextLower = next.toLowerCase();
+
+  // Android cumulative results often repeat the entire previous prefix
+  if (nextLower.startsWith(prevLower)) return next;
+  if (prevLower.endsWith(nextLower) || prevLower === nextLower) return prev;
+
+  // Check overlapping word suffix of `prev` with prefix of `next`
+  const prevWords = prev.split(' ');
+  const nextWords = next.split(' ');
+  const maxOverlap = Math.min(prevWords.length, nextWords.length, 12);
+
+  for (let k = maxOverlap; k >= 1; k--) {
+    const tail = prevWords.slice(-k).join(' ').toLowerCase();
+    const head = nextWords.slice(0, k).join(' ').toLowerCase();
+    if (tail === head) {
+      return [...prevWords, ...nextWords.slice(k)].join(' ').trim();
+    }
+  }
+
+  return `${prev} ${next}`.trim();
+}
+
+/**
  * Wispr-Style Zero-Key Streaming Voice Accumulator
  * - continuous = true, interimResults = true
  * - Auto-restarts on browser silence cutoff while isUserRecording === true
@@ -170,6 +223,9 @@ export class StreamingVoiceProvider implements VoiceProvider {
       return () => {};
     }
 
+    const isAndroid =
+      typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+
     this.isUserRecording = true;
     let finalTranscript = '';
     let latestInterim = '';
@@ -182,16 +238,16 @@ export class StreamingVoiceProvider implements VoiceProvider {
 
       const recognition = new Ctor();
       recognition.lang = callbacks.lang;
-      recognition.interimResults = true;
-      recognition.continuous = true;
+      recognition.interimResults = !isAndroid;
+      recognition.continuous = !isAndroid;
       recognition.maxAlternatives = 1;
       this.activeRecognition = recognition;
 
       let sessionFinal = '';
 
       recognition.onresult = (event) => {
-        let finalizedInSession = '';
-        let interimInSession = '';
+        const finalChunks: string[] = [];
+        const interimChunks: string[] = [];
         const startIndex = event.resultIndex ?? 0;
 
         for (let i = 0; i < event.results.length; i++) {
@@ -202,25 +258,31 @@ export class StreamingVoiceProvider implements VoiceProvider {
           if (!chunk) continue;
 
           if (result.isFinal) {
-            finalizedInSession += (finalizedInSession ? ' ' : '') + chunk;
+            // Merge deduplicating overlapping cumulative prefixes
+            const merged = mergeDeduplicatedTranscript(finalChunks.join(' '), chunk);
+            finalChunks.length = 0;
+            finalChunks.push(merged);
             if (i >= startIndex && typeof alt.confidence === 'number' && alt.confidence > 0) {
               confidenceSum += alt.confidence;
               confidenceCount += 1;
             }
           } else {
-            interimInSession += (interimInSession ? ' ' : '') + chunk;
+            interimChunks.push(chunk);
           }
         }
 
+        const finalizedInSession = finalChunks.join(' ').trim();
         if (finalizedInSession) {
           sessionFinal = finalizedInSession;
         }
-        latestInterim = interimInSession;
+        latestInterim = interimChunks.join(' ').trim();
 
-        const combinedLive = [finalTranscript, sessionFinal, latestInterim]
-          .filter(Boolean)
-          .join(' ')
-          .trim();
+        const combinedLive = normalizeSpeechTranscript(
+          mergeDeduplicatedTranscript(
+            mergeDeduplicatedTranscript(finalTranscript, sessionFinal),
+            latestInterim
+          )
+        );
 
         if (combinedLive) {
           callbacks.onInterim(combinedLive);
@@ -244,20 +306,22 @@ export class StreamingVoiceProvider implements VoiceProvider {
 
       recognition.onend = () => {
         if (sessionFinal) {
-          finalTranscript = [finalTranscript, sessionFinal].filter(Boolean).join(' ').trim();
+          finalTranscript = mergeDeduplicatedTranscript(finalTranscript, sessionFinal);
           sessionFinal = '';
         }
 
         if (this.isUserRecording && !hasEnded) {
-          // Browser stopped due to silence pause; seamlessly restart to capture complete query
-          window.setTimeout(launchSession, 60);
+          // Browser stopped due to silence pause or Android single-shot; seamlessly restart
+          window.setTimeout(launchSession, isAndroid ? 120 : 60);
           return;
         }
 
         this.activeRecognition = null;
         if (!hasEnded) {
           hasEnded = true;
-          const completeText = [finalTranscript, latestInterim].filter(Boolean).join(' ').trim();
+          const completeText = normalizeSpeechTranscript(
+            mergeDeduplicatedTranscript(finalTranscript, latestInterim)
+          );
           if (completeText) {
             const avgConfidence =
               confidenceCount > 0 ? confidenceSum / confidenceCount : 0.92;
