@@ -3,9 +3,35 @@ export type VoiceEngineKind = 'streaming' | 'cloud-turbo';
 export interface VoiceListenCallbacks {
   lang: string;
   onInterim: (text: string) => void;
-  onFinal: (text: string, confidence: number) => void;
+  onFinal: (text: string, confidence: number, detectedLanguage?: string) => void;
   onError: (reason: string) => void;
   onEnd: () => void;
+}
+
+export function detectTranscriptLanguage(text: string): string {
+  const hasTamil = /[\u0B80-\u0BFF]/.test(text);
+  const hasDevanagari = /[\u0900-\u097F]/.test(text);
+  const hasLatinWords = /[a-zA-Z]{2,}/.test(text);
+
+  if (hasTamil) {
+    return hasLatinWords ? 'Tamil + EN' : 'Tamil';
+  }
+  if (hasDevanagari) {
+    return hasLatinWords ? 'Hindi + EN' : 'Hindi';
+  }
+  if (
+    /\b(?:venum|enakku|padikkiren|mudichan|irukku|illa|yaarum|nilam|latcham|ponnu|paiyan)\b/i.test(
+      text
+    )
+  ) {
+    return 'Tanglish';
+  }
+  if (
+    /\b(?:chahiye|mera|meri|khet|yojana|karta|hoon|hai|naam|kaam|kitna)\b/i.test(text)
+  ) {
+    return 'Hinglish';
+  }
+  return 'English';
 }
 
 export interface VoiceSpeakHooks {
@@ -235,7 +261,11 @@ export class StreamingVoiceProvider implements VoiceProvider {
           if (completeText) {
             const avgConfidence =
               confidenceCount > 0 ? confidenceSum / confidenceCount : 0.92;
-            callbacks.onFinal(completeText, avgConfidence);
+            callbacks.onFinal(
+              completeText,
+              avgConfidence,
+              detectTranscriptLanguage(completeText)
+            );
           }
           callbacks.onEnd();
         }
@@ -338,7 +368,6 @@ export class CloudTurboVoiceProvider implements VoiceProvider {
             const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
             const form = new FormData();
             form.append('file', blob, 'utterance.webm');
-            form.append('language', callbacks.lang);
 
             const res = await fetch('/api/transcribe', {
               method: 'POST',
@@ -351,10 +380,14 @@ export class CloudTurboVoiceProvider implements VoiceProvider {
               return;
             }
 
-            const data = (await res.json()) as { text?: string };
+            const data = (await res.json()) as { text?: string; detectedLanguage?: string };
             const text = (data.text || '').trim();
             if (text) {
-              callbacks.onFinal(text, 0.96);
+              callbacks.onFinal(
+                text,
+                0.96,
+                data.detectedLanguage || detectTranscriptLanguage(text)
+              );
             } else {
               callbacks.onError('No speech detected — please try again.');
             }

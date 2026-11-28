@@ -35,6 +35,7 @@ import {
   checkCloudTurboAvailable,
   createVoiceProvider,
   defaultVoiceProvider,
+  detectTranscriptLanguage,
   VoiceEngineKind
 } from './services/voiceProvider';
 import {
@@ -133,7 +134,6 @@ export function App() {
   const [voiceState, setVoiceState] = useState<VoiceState>('idle');
   const [voiceEngine, setVoiceEngine] = useState<VoiceEngineKind>('streaming');
   const [cloudTurboAvailable, setCloudTurboAvailable] = useState(false);
-  const [speechLocale, setSpeechLocale] = useState<'ta-IN' | 'hi-IN' | 'en-IN'>('en-IN');
   const [interimText, setInterimText] = useState('');
   const [micError, setMicError] = useState<string | null>(null);
   const [recentlyUpdatedSlots, setRecentlyUpdatedSlots] = useState<SlotKey[]>([]);
@@ -170,10 +170,6 @@ export function App() {
     if (!hydrated) return;
     void saveSessionToIndexedDb(session);
   }, [session, hydrated]);
-
-  useEffect(() => {
-    setSpeechLocale(locale.meta.speechLang as 'ta-IN' | 'hi-IN' | 'en-IN');
-  }, [locale.meta.speechLang]);
 
   useEffect(() => {
     let active = true;
@@ -240,10 +236,11 @@ export function App() {
   );
 
   const processUtterance = useCallback(
-    (rawText: string, langTag: string, confidenceRatio = 0.94) => {
+    (rawText: string, langTag?: string, confidenceRatio = 0.94) => {
       const text = rawText.trim();
       if (!text) return;
 
+      const resolvedLang = langTag || detectTranscriptLanguage(text);
       const confPercent = Math.round(confidenceRatio * 100);
       setInterimText('');
 
@@ -309,7 +306,7 @@ export function App() {
             speaker: 'user',
             text,
             timestamp: Date.now(),
-            langTag,
+            langTag: resolvedLang,
             extractedSlots: result.extractedSlots,
             confidence: confPercent
           };
@@ -344,13 +341,13 @@ export function App() {
     setInterimText('');
 
     abortMicRef.current = activeVoiceProvider.startListening({
-      lang: speechLocale,
+      lang: locale.meta.speechLang,
       onInterim: (text) => setInterimText(text),
-      onFinal: (finalText, confidence) => {
+      onFinal: (finalText, confidence, detectedLang) => {
         abortMicRef.current = null;
         processUtterance(
           finalText,
-          voiceEngine === 'cloud-turbo' ? 'Cloud Turbo' : locale.meta.badge,
+          detectedLang || detectTranscriptLanguage(finalText),
           confidence
         );
       },
@@ -368,8 +365,7 @@ export function App() {
     voiceState,
     voiceEngine,
     activeVoiceProvider,
-    speechLocale,
-    locale.meta.badge,
+    locale.meta.speechLang,
     processUtterance
   ]);
 
@@ -500,7 +496,7 @@ export function App() {
   const handleTextSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!customInput.trim()) return;
-    processUtterance(customInput.trim(), locale.meta.badge, 0.94);
+    processUtterance(customInput.trim(), undefined, 0.94);
     setCustomInput('');
   };
 
@@ -613,38 +609,11 @@ export function App() {
                   onClick={startCapture}
                 />
 
-                {/* 1-Tap Speech Locale Pill + Optional Cloud Turbo Toggle */}
+                {/* Read-Only Auto-Detect Status + Optional Cloud Turbo Toggle */}
                 <div className="mt-6 flex flex-col items-center gap-2.5">
-                  <div
-                    role="group"
-                    aria-label="Spoken Language Recognition"
-                    className="inline-flex items-center rounded-full border border-[#141413]/10 bg-white/75 p-0.5 backdrop-blur-md"
-                  >
-                    {(
-                      [
-                        { code: 'ta-IN', label: 'Tamil+EN' },
-                        { code: 'hi-IN', label: 'Hindi+EN' },
-                        { code: 'en-IN', label: 'English' }
-                      ] as const
-                    ).map((item) => {
-                      const active = speechLocale === item.code;
-                      return (
-                        <button
-                          key={item.code}
-                          type="button"
-                          onClick={() => setSpeechLocale(item.code)}
-                          aria-pressed={active}
-                          className={`whitespace-nowrap rounded-full px-3 py-1 font-mono text-[10.5px] font-semibold transition ${
-                            active
-                              ? 'bg-[#141413] text-[#FAF8F4]'
-                              : 'text-[#57534E] hover:text-[#141413]'
-                          }`}
-                        >
-                          {item.label}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <p className="font-mono text-[11px] font-medium text-[#57534E]">
+                    Auto-detects Tamil, Hindi &amp; English
+                  </p>
 
                   {cloudTurboAvailable && (
                     <div
@@ -775,36 +744,12 @@ export function App() {
                   </span>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <div
-                      role="group"
-                      aria-label="Spoken Language Recognition"
-                      className="inline-flex items-center rounded-full border border-[#E5E0D5] bg-[#FAF8F4] p-0.5"
-                    >
-                      {(
-                        [
-                          { code: 'ta-IN', label: 'Tamil+EN' },
-                          { code: 'hi-IN', label: 'Hindi+EN' },
-                          { code: 'en-IN', label: 'English' }
-                        ] as const
-                      ).map((item) => {
-                        const active = speechLocale === item.code;
-                        return (
-                          <button
-                            key={item.code}
-                            type="button"
-                            onClick={() => setSpeechLocale(item.code)}
-                            aria-pressed={active}
-                            className={`whitespace-nowrap rounded-full px-2.5 py-1 font-mono text-[10px] font-semibold transition ${
-                              active
-                                ? 'bg-[#141413] text-[#FAF8F4]'
-                                : 'text-[#57534E] hover:text-[#141413]'
-                            }`}
-                          >
-                            {item.label}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    {latestUserEntry?.langTag && (
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#157A54]/25 bg-[#157A54]/8 px-2.5 py-1 font-mono text-[10.5px] font-semibold text-[#157A54]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#157A54]" />
+                        Detected: {latestUserEntry.langTag}
+                      </span>
+                    )}
 
                     <button
                       type="button"
