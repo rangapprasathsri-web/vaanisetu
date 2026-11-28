@@ -68,7 +68,7 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
           setIsDemoMode(false);
           setOtpSent(true);
           setOtp('');
-          setSentNotice(`OTP sent to +91 ${digits}`);
+          setSentNotice(`OTP sent via SMS to +91 ${digits}`);
           return;
         }
 
@@ -343,7 +343,7 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
                 </>
               ) : (
                 <>
-                  <span>Send OTP</span>
+                  <span>Send SMS OTP</span>
                   <ArrowRight className="h-4 w-4" />
                 </>
               )}

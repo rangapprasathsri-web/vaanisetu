@@ -35,7 +35,7 @@ export async function POST(request: Request): Promise<Response> {
       {
         method: 'POST',
         headers: {
-          Authorization: `Basic ${btoa(`${accountSid}:${authToken}`)}`,
+          Authorization: `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString('base64')}`,
           'Content-Type': 'application/x-www-form-urlencoded'
         },
         body: params.toString()
@@ -43,10 +43,10 @@ export async function POST(request: Request): Promise<Response> {
     );
 
     if (!res.ok) {
-      const errText = await res.text().catch(() => '');
+      const errData = (await res.json().catch(() => ({}))) as { message?: string };
       return Response.json(
-        { error: 'Failed to send SMS OTP via Twilio Verify', detail: errText.slice(0, 160) },
-        { status: res.status >= 500 ? 502 : 400 }
+        { error: errData.message || 'Failed to send SMS OTP via Twilio Verify' },
+        { status: res.status }
       );
     }
 
@@ -55,4 +55,3 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: 'Invalid request payload' }, { status: 400 });
   }
 }
-

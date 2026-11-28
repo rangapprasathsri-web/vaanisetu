@@ -24,7 +24,10 @@ export async function POST(request: Request): Promise<Response> {
     const code = (body?.code || '').trim();
 
     if (!formattedPhone || !code) {
-      return Response.json({ error: 'Phone and verification code are required' }, { status: 400 });
+      return Response.json(
+        { verified: false, error: 'Phone and verification code are required' },
+        { status: 400 }
+      );
     }
 
     const params = new URLSearchParams();
@@ -36,7 +39,7 @@ export async function POST(request: Request): Promise<Response> {
       {
         method: 'POST',
         headers: {
-          Authorization: `Basic ${btoa(`${accountSid}:${authToken}`)}`,
+          Authorization: `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString('base64')}`,
           'Content-Type': 'application/x-www-form-urlencoded'
         },
         body: params.toString()
@@ -44,13 +47,16 @@ export async function POST(request: Request): Promise<Response> {
     );
 
     if (!res.ok) {
-      return Response.json({ verified: false }, { status: 200 });
+      return Response.json({ verified: false, error: 'Invalid or expired OTP' }, { status: 400 });
     }
 
     const data = (await res.json()) as { status?: string };
-    return Response.json({ verified: data.status === 'approved' }, { status: 200 });
+    if (data.status === 'approved') {
+      return Response.json({ verified: true }, { status: 200 });
+    }
+
+    return Response.json({ verified: false, error: 'Invalid or expired OTP' }, { status: 400 });
   } catch {
-    return Response.json({ error: 'Invalid verification request' }, { status: 400 });
+    return Response.json({ verified: false, error: 'Invalid verification request' }, { status: 400 });
   }
 }
-
