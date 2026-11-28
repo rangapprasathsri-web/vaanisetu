@@ -256,5 +256,28 @@ describe('VaaniSetu Multilingual & Code-Mixed Slot Extraction', () => {
     expect(tailoringRes.updatedProfile.tradeType).toBe('Tailor');
     expect(tailoringRes.updatedProfile.age).toBe(28);
   });
+
+  it('marks school and B.Sc-only schemes as ineligible for a 2nd year B.Tech student and ranks B.Tech schemes first', () => {
+    const slotRes = extractSlotsFromUtterance('2nd year B.Tech student', { ...EMPTY_PROFILE });
+    expect(slotRes.detectedCategory).toBe('student');
+    expect(slotRes.updatedProfile.course).toBe('ug_engineering');
+
+    const evals = evaluateSchemes(slotRes.updatedProfile, 'student');
+    const visible = evals.filter((e) => e.status !== 'ineligible');
+
+    // Hard-disqualified schemes must be ineligible and excluded from visible & almost_eligible
+    for (const badId of ['nmms-2026', 'pm-yasasvi-2026', 'dst-inspire-she-2026']) {
+      const entry = evals.find((e) => e.scheme.id === badId);
+      expect(entry?.status).toBe('ineligible');
+      expect(visible.some((e) => e.scheme.id === badId)).toBe(false);
+    }
+    expect(evals.some((e) => e.status === 'almost_eligible')).toBe(false);
+
+    // Matching B.E./B.Tech schemes must appear at the top as 'potential' (partially eligible / pending details)
+    expect(visible.length).toBeGreaterThan(0);
+    expect(visible[0].status).toBe('potential');
+    expect(visible.some((e) => e.scheme.id === 'pm-usp-csss-2026' && e.status === 'potential')).toBe(true);
+    expect(visible.some((e) => e.scheme.id === 'aicte-pragati-2026' && e.status === 'potential')).toBe(true);
+  });
 });
 

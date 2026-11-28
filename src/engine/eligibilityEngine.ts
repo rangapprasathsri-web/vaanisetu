@@ -399,11 +399,18 @@ export function evaluateSchemes(
     const failedCount = failedChecks.length;
     const pendingCount = checks.filter((c) => c.passed === null).length;
 
+    // Course/education level, gender, domicile (state), and social category are hard disqualifiers.
+    // Never mark a scheme almost_eligible if a hard disqualifier fails.
+    const HARD_DISQUALIFIER_IDS = new Set(['course', 'gender', 'state', 'category']);
+    const hasHardDisqualifier = failedChecks.some((c) => HARD_DISQUALIFIER_IDS.has(c.id));
+
     let status: SchemeEvaluation['status'];
     let almostEligibleReason: string | null = null;
 
     if (failedCount === 0 && pendingCount === 0) {
       status = 'eligible';
+    } else if (hasHardDisqualifier) {
+      status = 'ineligible';
     } else if (failedCount === 1) {
       status = 'almost_eligible';
       almostEligibleReason = `Almost eligible for ${scheme.shortName} — missed only 1 rule: ${failedChecks[0].detail}`;
@@ -416,9 +423,9 @@ export function evaluateSchemes(
     const statusWeight =
       status === 'eligible'
         ? 100
-        : status === 'almost_eligible'
-          ? 70
-          : status === 'potential'
+        : status === 'potential'
+          ? 75
+          : status === 'almost_eligible'
             ? 50
             : 10;
 
@@ -437,7 +444,7 @@ export function evaluateSchemes(
   }
 
   return evaluations.sort((a, b) => {
-    const rank = { eligible: 0, almost_eligible: 1, potential: 2, ineligible: 3 };
+    const rank = { eligible: 0, potential: 1, almost_eligible: 2, ineligible: 3 };
     if (rank[a.status] !== rank[b.status]) {
       return rank[a.status] - rank[b.status];
     }

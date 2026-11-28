@@ -35,9 +35,11 @@ export function VerificationExportCard({
   onDownloadPdf
 }: VerificationExportCardProps) {
   const eligibleSchemes = evaluations.filter((e) => e.status === 'eligible');
+  const potentialSchemes = evaluations.filter((e) => e.status === 'potential');
+  const passSchemes = eligibleSchemes.length > 0 ? eligibleSchemes : potentialSchemes;
   const checklistDocs = Array.from(
     new Set(
-      (eligibleSchemes.length > 0 ? eligibleSchemes : evaluations)
+      passSchemes
         .slice(0, 3)
         .flatMap((e) => e.scheme.requiredDocuments)
     )
@@ -94,10 +96,10 @@ export function VerificationExportCard({
         <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="rounded-2xl border border-white/15 bg-white/[0.05] p-3.5">
             <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAF8F4]/60">
-              Matched Schemes ({eligibleSchemes.length} Eligible)
+              Matched Schemes ({eligibleSchemes.length > 0 ? `${eligibleSchemes.length} Eligible` : `${potentialSchemes.length} Pending`})
             </div>
             <ul className="mt-2 space-y-1 text-xs text-[#FAF8F4]/90">
-              {(eligibleSchemes.length > 0 ? eligibleSchemes : evaluations)
+              {passSchemes
                 .slice(0, 3)
                 .map((ev) => (
                   <li key={ev.scheme.id} className="flex items-center gap-1.5">
@@ -105,7 +107,7 @@ export function VerificationExportCard({
                     <span className="truncate font-medium">{ev.scheme.shortName}</span>
                   </li>
                 ))}
-              {evaluations.length === 0 && (
+              {passSchemes.length === 0 && (
                 <li className="text-[#FAF8F4]/55">Complete voice or form slots to populate.</li>
               )}
             </ul>

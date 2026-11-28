@@ -27,8 +27,11 @@ const cardVariants: Variants = {
 export function ScholarshipResults({ evaluations }: ScholarshipResultsProps) {
   if (evaluations.length === 0) return null;
 
-  const eligibleCount = evaluations.filter((e) => e.status === 'eligible').length;
-  const almostCount = evaluations.filter((e) => e.status === 'almost_eligible').length;
+  // Hide hard-disqualified / ineligible schemes completely from the main results list
+  const visibleEvaluations = evaluations.filter((e) => e.status !== 'ineligible');
+  const eligibleCount = visibleEvaluations.filter((e) => e.status === 'eligible').length;
+  const potentialCount = visibleEvaluations.filter((e) => e.status === 'potential').length;
+  const almostCount = visibleEvaluations.filter((e) => e.status === 'almost_eligible').length;
 
   return (
     <section aria-label="Zero-Hallucination Eligibility Audit" className="space-y-4">
@@ -41,6 +44,11 @@ export function ScholarshipResults({ evaluations }: ScholarshipResultsProps) {
           <span className="whitespace-nowrap rounded-full bg-[#157A54]/12 px-3 py-1 font-mono text-[11px] font-bold text-[#157A54]">
             {eligibleCount} Eligible
           </span>
+          {potentialCount > 0 && (
+            <span className="whitespace-nowrap rounded-full border border-[#E5E0D5] bg-[#FAF8F4] px-3 py-1 font-mono text-[11px] font-bold text-[#141413]">
+              {potentialCount} Partially Eligible
+            </span>
+          )}
           {almostCount > 0 && (
             <span className="whitespace-nowrap rounded-full bg-[#C87A14]/15 px-3 py-1 font-mono text-[11px] font-bold text-[#9A5B0B]">
               {almostCount} Almost Eligible
@@ -49,14 +57,19 @@ export function ScholarshipResults({ evaluations }: ScholarshipResultsProps) {
         </div>
       </div>
 
-      <motion.div
-        key={evaluations.map((e) => `${e.scheme.id}:${e.status}:${e.passedCount}`).join('|')}
-        variants={listVariants}
-        initial="hidden"
-        animate="visible"
-        className="space-y-3.5"
-      >
-        {evaluations.map((evaluation) => {
+      {visibleEvaluations.length === 0 ? (
+        <div className="rounded-2xl border border-[#E5E0D5] bg-white p-6 text-xs text-[#57534E]">
+          No matching schemes found for the current profile details. Try updating your details or starting over.
+        </div>
+      ) : (
+        <motion.div
+          key={visibleEvaluations.map((e) => `${e.scheme.id}:${e.status}:${e.passedCount}`).join('|')}
+          variants={listVariants}
+          initial="hidden"
+          animate="visible"
+          className="space-y-3.5"
+        >
+          {visibleEvaluations.map((evaluation) => {
           const { scheme, status, ruleChecks, almostEligibleReason } = evaluation;
           const isEligible = status === 'eligible';
           const isAlmost = status === 'almost_eligible';
@@ -103,7 +116,7 @@ export function ScholarshipResults({ evaluations }: ScholarshipResultsProps) {
                           ? 'Almost Eligible · Missing 1 Rule'
                           : isIneligible
                             ? 'Ineligible'
-                            : 'Pending Fields'}
+                            : 'Partially Eligible · Pending Details'}
                     </span>
 
                     <span className="font-mono text-[11px] text-[#57534E]">
@@ -177,8 +190,9 @@ export function ScholarshipResults({ evaluations }: ScholarshipResultsProps) {
               </div>
             </motion.article>
           );
-        })}
-      </motion.div>
+          })}
+        </motion.div>
+      )}
     </section>
   );
 }
