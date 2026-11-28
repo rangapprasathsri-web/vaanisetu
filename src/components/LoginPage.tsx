@@ -261,7 +261,7 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
             onClick={onContinueGuest}
             className="inline-flex items-center gap-1 text-xs font-semibold text-[#57534E] transition hover:text-[#141413]"
           >
-            <span>Continue without signing in</span>
+            <span>Continue as Guest</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>

@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { AcousticWaveCanvas } from './components/AcousticWaveCanvas';
 import { Header, LocalAuthUser } from './components/Header';
+import { LandingPage } from './components/LandingPage';
 import { LiquidVoiceOrb } from './components/LiquidVoiceOrb';
 import { LiveProfileForm } from './components/LiveProfileForm';
 import { LoginPage } from './components/LoginPage';
@@ -129,8 +130,10 @@ export function App() {
   const [recentlyUpdatedSlots, setRecentlyUpdatedSlots] = useState<SlotKey[]>([]);
   const [customInput, setCustomInput] = useState('');
   const [showEditDrawer, setShowEditDrawer] = useState(false);
-  const [showLogin, setShowLogin] = useState(false);
   const [authUser, setAuthUser] = useState<LocalAuthUser | null>(() => loadSavedAuthUser());
+  const [view, setView] = useState<'landing' | 'login' | 'dashboard'>(() =>
+    loadSavedAuthUser() ? 'dashboard' : 'landing'
+  );
 
   const abortMicRef = useRef<(() => void) | null>(null);
   const pulseTimerRef = useRef<number | null>(null);
@@ -393,7 +396,6 @@ export function App() {
     setInterimText('');
     setMicError(null);
     setShowEditDrawer(false);
-    setShowLogin(false);
     setSession((prev) => ({
       ...prev,
       counselorCategory: 'student',
@@ -416,7 +418,7 @@ export function App() {
       // Ignore quota errors
     }
     setAuthUser(user);
-    setShowLogin(false);
+    setView('dashboard');
     setSession((prev) => ({
       ...prev,
       profile: {
@@ -480,31 +482,50 @@ export function App() {
       <div id="top" className="relative min-h-screen text-[#141413]">
         <AcousticWaveCanvas voiceState={voiceState} />
 
-        <Header
-          language={session.language}
-          onLanguageChange={(lang: LanguageCode) =>
-            setSession((prev) => ({ ...prev, language: lang }))
-          }
-          isEffectiveOnline={isEffectiveOnline}
-          simulatedOffline={session.simulatedOffline}
-          onToggleSimulatedOffline={() =>
-            setSession((prev) => ({ ...prev, simulatedOffline: !prev.simulatedOffline }))
-          }
-          onSimulateNoisyInput={handleSimulateNoisyInput}
-          onGoHome={handleStartOver}
-          authUser={authUser}
-          onOpenLogin={() => setShowLogin(true)}
-          onSignOut={handleSignOut}
-        />
-
         <AnimatePresence mode="wait">
-          {showLogin ? (
+          {view === 'landing' ? (
+            <LandingPage
+              language={session.language}
+              onLanguageChange={(lang: LanguageCode) =>
+                setSession((prev) => ({ ...prev, language: lang }))
+              }
+              onGetStarted={() => setView('login')}
+              onTryDemo={() => setView('dashboard')}
+            />
+          ) : view === 'login' ? (
             <LoginPage
               onSuccess={handleLoginSuccess}
-              onContinueGuest={() => setShowLogin(false)}
-              onGoHome={handleStartOver}
+              onContinueGuest={() => setView('dashboard')}
+              onGoHome={() => setView('landing')}
             />
-          ) : !hasActiveSession ? (
+          ) : (
+            <motion.div
+              key="dashboard-view"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.22 }}
+            >
+              <Header
+                language={session.language}
+                onLanguageChange={(lang: LanguageCode) =>
+                  setSession((prev) => ({ ...prev, language: lang }))
+                }
+                isEffectiveOnline={isEffectiveOnline}
+                simulatedOffline={session.simulatedOffline}
+                onToggleSimulatedOffline={() =>
+                  setSession((prev) => ({ ...prev, simulatedOffline: !prev.simulatedOffline }))
+                }
+                onSimulateNoisyInput={handleSimulateNoisyInput}
+                onGoHome={handleStartOver}
+                onGoLanding={() => setView('landing')}
+                authUser={authUser}
+                onOpenLogin={() => setView('login')}
+                onSignOut={handleSignOut}
+              />
+
+              <AnimatePresence mode="wait">
+                {!hasActiveSession ? (
             /* STAGE 1 — ANIMATED LIGHT-GLASSMORPHIC VOICE STAGE */
             <motion.main
               key="stage-1"
@@ -726,6 +747,9 @@ export function App() {
                 onDownloadPdf={handleDownloadPdf}
               />
             </motion.main>
+          )}
+              </AnimatePresence>
+            </motion.div>
           )}
         </AnimatePresence>
       </div>

@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { LogOut, User } from 'lucide-react';
+import { Home, LogOut, User } from 'lucide-react';
 import { LOCALE_PACKS, SUPPORTED_LANGUAGES } from '../locales';
 import { LanguageCode } from '../types';
 
@@ -18,6 +18,7 @@ interface HeaderProps {
   onToggleSimulatedOffline: () => void;
   onSimulateNoisyInput: () => void;
   onGoHome: () => void;
+  onGoLanding: () => void;
   authUser: LocalAuthUser | null;
   onOpenLogin: () => void;
   onSignOut: () => void;
@@ -38,6 +39,7 @@ export function Header({
   onToggleSimulatedOffline,
   onSimulateNoisyInput,
   onGoHome,
+  onGoLanding,
   authUser,
   onOpenLogin,
   onSignOut
@@ -131,23 +133,43 @@ export function Header({
               </span>
               <button
                 type="button"
+                onClick={onGoLanding}
+                title="Landing Page"
+                aria-label="Return to Landing Page"
+                className="ml-0.5 rounded-full p-1 text-[#57534E] transition hover:bg-[#141413]/10 hover:text-[#141413]"
+              >
+                <Home className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
                 onClick={onSignOut}
                 title="Sign out"
                 aria-label="Sign out"
-                className="ml-0.5 rounded-full p-1 text-[#57534E] transition hover:bg-[#141413]/10 hover:text-[#141413]"
+                className="rounded-full p-1 text-[#57534E] transition hover:bg-[#141413]/10 hover:text-[#141413]"
               >
                 <LogOut className="h-3 w-3" />
               </button>
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={onOpenLogin}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#141413]/10 bg-white/70 px-3 py-1 text-xs font-semibold text-[#141413] backdrop-blur-md transition hover:bg-white/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E85D2A]"
-            >
-              <User className="h-3.5 w-3.5 text-[#57534E]" />
-              <span>Log in</span>
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={onGoLanding}
+                title="Landing Page"
+                aria-label="Return to Landing Page"
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[#141413]/10 bg-white/70 p-1.5 text-xs font-semibold text-[#57534E] backdrop-blur-md transition hover:bg-white/95 hover:text-[#141413]"
+              >
+                <Home className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={onOpenLogin}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#141413]/10 bg-white/70 px-3 py-1 text-xs font-semibold text-[#141413] backdrop-blur-md transition hover:bg-white/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E85D2A]"
+              >
+                <User className="h-3.5 w-3.5 text-[#57534E]" />
+                <span>Log in</span>
+              </button>
+            </div>
           )}
         </div>
       </div>
