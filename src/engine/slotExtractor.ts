@@ -33,11 +33,11 @@ const STATE_ALIASES: Array<{ canonical: string; patterns: RegExp[] }> = [
   },
   {
     canonical: 'Kerala',
-    patterns: [/\bkerala\b/i, /\bkochi\b/i, /\btrivandrum\b/i, /केरल/u, /கேரளா/u]
+    patterns: [/\bkerala\b/i, /\bkochi\b/i, /\btrivandrum\b/i, /केरल/u, /கேரளா/u, /കേരളം/u]
   },
   {
     canonical: 'Karnataka',
-    patterns: [/\bkarnataka\b/i, /\bbengaluru\b/i, /\bbangalore\b/i, /कर्नाटक/u, /கர்நாடகா/u]
+    patterns: [/\bkarnataka\b/i, /\bbengaluru\b/i, /\bbangalore\b/i, /कर्नाटक/u, /கர்நாடகா/u, /ಕರ್ನಾಟಕ/u]
   },
   {
     canonical: 'Bihar',
@@ -53,15 +53,15 @@ const STATE_ALIASES: Array<{ canonical: string; patterns: RegExp[] }> = [
   },
   {
     canonical: 'West Bengal',
-    patterns: [/\bwest\s*bengal\b/i, /\bkolkata\b/i, /पश्चिम\s*बंगाल/u]
+    patterns: [/\bwest\s*bengal\b/i, /\bkolkata\b/i, /पश्चिम\s*बंगाल/u, /পশ্চিমবঙ্গ/u, /কলকাতা/u]
   },
   {
     canonical: 'Andhra Pradesh',
-    patterns: [/\bandhra\s*pradesh\b/i, /\bvijayawada\b/i, /\bvisakhapatnam\b/i, /आंध्र\s*प्रदेश/u]
+    patterns: [/\bandhra\s*pradesh\b/i, /\bvijayawada\b/i, /\bvisakhapatnam\b/i, /आंध्र\s*प्रदेश/u, /ఆంధ్ర\s*ప్రదేశ్/u]
   },
   {
     canonical: 'Telangana',
-    patterns: [/\btelangana\b/i, /\bhyderabad\b/i, /तेलंगाना/u]
+    patterns: [/\btelangana\b/i, /\bhyderabad\b/i, /तेलंगाना/u, /తెలంగాణ/u]
   },
   {
     canonical: 'Gujarat',
@@ -159,11 +159,11 @@ const CATEGORY_RULES: Array<{ category: SocialCategory; patterns: RegExp[] }> = 
 ];
 
 const CROP_RULES: Array<{ canonical: string; patterns: RegExp[] }> = [
-  { canonical: 'Paddy / Rice', patterns: [/\bpaddy\b/i, /\brice\b/i, /நெல்/u, /धान/u, /चावल/u] },
-  { canonical: 'Wheat', patterns: [/\bwheat\b/i, /கோதுமை/u, /गेहूँ|गेहूं/u] },
-  { canonical: 'Sugarcane', patterns: [/\bsugarcane\b/i, /கரும்பு/u, /गन्ना/u] },
-  { canonical: 'Cotton', patterns: [/\bcotton\b/i, /பருத்தி/u, /कपास/u] },
-  { canonical: 'Millets', patterns: [/\bmillets?\b/i, /\bragi\b/i, /\bbajra\b/i, /\bjowar\b/i, /சிறுதானியம்/u, /बाजरा/u] },
+  { canonical: 'Paddy / Rice', patterns: [/\bpaddy\b/i, /\brice\b/i, /நெல்/u, /धान/u, /चावल/u, /వరి/u, /ಭತ್ತ/u, /നെല്ല്/u, /ধান/u] },
+  { canonical: 'Wheat', patterns: [/\bwheat\b/i, /கோதுமை/u, /गेहूँ|गेहूं/u, /ಗೋಧಿ/u, /গম/u] },
+  { canonical: 'Sugarcane', patterns: [/\bsugarcane\b/i, /கரும்பு/u, /गन्ना/u, /చెరకు/u, /ಕಬ್ಬು/u] },
+  { canonical: 'Cotton', patterns: [/\bcotton\b/i, /பருத்தி/u, /कपास/u, /పత్తి/u, /ಹತ್ತಿ/u] },
+  { canonical: 'Millets', patterns: [/\bmillets?\b/i, /\bragi\b/i, /\bbajra\b/i, /\bjowar\b/i, /சிறுதானியம்/u, /बाजरा/u, /రాగులు/u, /ರಾಗಿ/u] },
   { canonical: 'Pulses', patterns: [/\bpulses?\b/i, /\bdal\b/i, /பருப்பு/u, /दाल/u] },
   { canonical: 'Vegetables', patterns: [/\bvegetables?\b/i, /\btomato\b/i, /\bonion\b/i, /காய்கறி/u, /सब्जी/u] },
   { canonical: 'Oilseeds / Groundnut', patterns: [/\bgroundnut\b/i, /\bmustard\b/i, /\bsoybean\b/i, /நிலக்கடலை/u, /सरसों/u] }
@@ -258,7 +258,15 @@ function extractIncome(text: string): number | null {
     तीन: 3
   };
 
-  const multipliers: Record<string, number> = {};
+  const multipliers: Record<string, number> = {
+    లక్ష: 100000,
+    లక్షలు: 100000,
+    ಲಕ್ಷ: 100000,
+    ലക്ഷം: 100000,
+    লাখ: 100000,
+    লক্ষ: 100000,
+    লাখো: 100000
+  };
   Object.values(LOCALE_PACKS).forEach((pack) => {
     Object.entries(pack.keywords.incomeMultipliers).forEach(([k, v]) => {
       multipliers[k.toLowerCase()] = Number(v);
@@ -298,13 +306,17 @@ function extractIncome(text: string): number | null {
 }
 
 function extractLandholdingAcres(text: string): number | null {
-  const acreMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:acres?|acre|ஏக்கர்|एकड़)/iu);
+  const acreMatch = text.match(
+    /(\d+(?:\.\d+)?)\s*(?:acres?|acre|ஏக்கர்|एकड़|एकर|ఎకరాలు|ఎకరం|ಎಕರೆ|ഏക്കർ|একর)/iu
+  );
   if (acreMatch && acreMatch[1]) {
     const val = parseFloat(acreMatch[1]);
     if (!Number.isNaN(val) && val >= 0) return Math.round(val * 100) / 100;
   }
 
-  const hectareMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:hectares?|hectare|ha|ஹெக்டேர்|हेक्टेयर)/iu);
+  const hectareMatch = text.match(
+    /(\d+(?:\.\d+)?)\s*(?:hectares?|hectare|ha|ஹெக்டேர்|हेक्टेयर|హెక్టార్లు|ಹೆಕ್ಟೇರ್|ഹെക്ടർ|হেক্টর)/iu
+  );
   if (hectareMatch && hectareMatch[1]) {
     const val = parseFloat(hectareMatch[1]);
     if (!Number.isNaN(val) && val >= 0) return Math.round(val * 2.47105 * 100) / 100;
@@ -359,8 +371,8 @@ function extractFamilyInGovtService(text: string): boolean | null {
 
 function extractMarks(text: string): number | null {
   const patterns = [
-    /(\d{1,3}(?:\.\d+)?)\s*(?:%|percent|percentage|pct|சதவீதம்|சதவிகிதம்|प्रतिशत)/iu,
-    /(?:marks|scored|score|percentage|மதிப்பெண்|अंक)\s*(?:is|of|:)?\s*(\d{1,3}(?:\.\d+)?)/iu
+    /(\d{1,3}(?:\.\d+)?)\s*(?:%|percent|percentage|pct|சதவீதம்|சதவிகிதம்|प्रतिशत|टक्के|శాతం|ಶೇಕಡಾ|ശതമാനം|শতাংশ)/iu,
+    /(?:marks|scored|score|percentage|மதிப்பெண்|अंक|गुण|మార్కులు|ಅಂಕ|മാർക്ക്|নম্বর)\s*(?:is|of|:)?\s*(\d{1,3}(?:\.\d+)?)/iu
   ];
   for (const regex of patterns) {
     const match = text.match(regex);

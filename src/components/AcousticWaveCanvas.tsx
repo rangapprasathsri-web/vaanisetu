@@ -207,9 +207,9 @@ export function AcousticWaveCanvas({ voiceState }: AcousticWaveCanvasProps) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#FAF8F4]"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#FAF8F4]"
       style={{
-        backgroundImage: 'radial-gradient(rgba(20, 20, 19, 0.07) 0.75px, transparent 0.75px)',
+        backgroundImage: 'radial-gradient(rgba(20, 20, 19, 0.065) 0.75px, transparent 0.75px)',
         backgroundSize: '24px 24px'
       }}
     >

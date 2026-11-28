@@ -10,6 +10,17 @@
     font-family: 'Plus Jakarta Sans', Inter, 'Noto Sans Tamil', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
     overflow-x: hidden;
   }
+
+  ::selection {
+    background-color: #E85D2A;
+    color: #FAF8F4;
+    -webkit-text-fill-color: #FAF8F4;
+  }
+
+  ::-moz-selection {
+    background-color: #E85D2A;
+    color: #FAF8F4;
+  }
 }
 
 /* Warm editorial scrollbars */

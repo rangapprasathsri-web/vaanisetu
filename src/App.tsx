@@ -30,7 +30,11 @@ import {
   saveSessionToIndexedDb
 } from './services/db';
 import { generatePersonaPdf } from './services/pdfGenerator';
-import { defaultVoiceProvider } from './services/voiceProvider';
+import {
+  createVoiceProvider,
+  defaultVoiceProvider,
+  VoiceEngineKind
+} from './services/voiceProvider';
 import {
   CitizenProfile,
   LanguageCode,
@@ -125,6 +129,8 @@ export function App() {
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [voiceState, setVoiceState] = useState<VoiceState>('idle');
+  const [voiceEngine, setVoiceEngine] = useState<VoiceEngineKind>('whisper');
+  const [modelProgress, setModelProgress] = useState<number | null>(null);
   const [interimText, setInterimText] = useState('');
   const [micError, setMicError] = useState<string | null>(null);
   const [recentlyUpdatedSlots, setRecentlyUpdatedSlots] = useState<SlotKey[]>([]);
@@ -139,7 +145,8 @@ export function App() {
   const pulseTimerRef = useRef<number | null>(null);
 
   const locale = LOCALE_PACKS[session.language];
-  const speechSupported = useMemo(() => defaultVoiceProvider.isSupported(), []);
+  const activeVoiceProvider = useMemo(() => createVoiceProvider(voiceEngine), [voiceEngine]);
+  const speechSupported = useMemo(() => activeVoiceProvider.isSupported(), [activeVoiceProvider]);
   const activeCategory: ScreeningCategory = session.counselorCategory || 'general';
   const isEffectiveOnline = isBrowserOnline && !session.simulatedOffline;
 
@@ -313,22 +320,22 @@ export function App() {
     if (voiceState === 'listening') {
       abortMicRef.current?.();
       abortMicRef.current = null;
-      setVoiceState('idle');
-      setInterimText('');
+      setVoiceState(voiceEngine === 'whisper' ? 'processing' : 'idle');
       return;
     }
 
-    defaultVoiceProvider.stopSpeaking();
+    activeVoiceProvider.stopSpeaking();
     setMicError(null);
     setVoiceState('listening');
     setInterimText('');
 
-    abortMicRef.current = defaultVoiceProvider.startListening({
+    abortMicRef.current = activeVoiceProvider.startListening({
       lang: locale.meta.speechLang,
       onInterim: (text) => setInterimText(text),
+      onModelProgress: (pct) => setModelProgress(pct),
       onFinal: (finalText, confidence) => {
         abortMicRef.current = null;
-        processUtterance(finalText, locale.meta.badge, confidence);
+        processUtterance(finalText, voiceEngine === 'whisper' ? 'Whisper AI' : locale.meta.badge, confidence);
       },
       onError: (reason) => {
         abortMicRef.current = null;
@@ -340,7 +347,7 @@ export function App() {
         setVoiceState((curr) => (curr === 'listening' ? 'idle' : curr));
       }
     });
-  }, [voiceState, locale.meta.speechLang, locale.meta.badge, processUtterance]);
+  }, [voiceState, voiceEngine, activeVoiceProvider, locale.meta.speechLang, locale.meta.badge, processUtterance]);
 
   const handleSampleChip = useCallback(
     (chip: UniversalSampleChip) => {
@@ -482,7 +489,8 @@ export function App() {
       <div id="top" className="relative min-h-screen text-[#141413]">
         <AcousticWaveCanvas voiceState={voiceState} />
 
-        <AnimatePresence mode="wait">
+        <div className="relative z-10">
+          <AnimatePresence mode="wait">
           {view === 'landing' ? (
             <LandingPage
               language={session.language}
@@ -580,8 +588,59 @@ export function App() {
                   onClick={startCapture}
                 />
 
+                {/* Engine Toggle Pill (Local Whisper vs Instant Browser Mic) */}
+                <div className="mt-6 flex flex-col items-center gap-2.5">
+                  <div
+                    role="group"
+                    aria-label="Speech Recognition Engine"
+                    className="inline-flex items-center rounded-full border border-[#141413]/10 bg-white/75 p-0.5 backdrop-blur-md"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setVoiceEngine('whisper')}
+                      aria-pressed={voiceEngine === 'whisper'}
+                      className={`whitespace-nowrap rounded-full px-3 py-1 font-mono text-[10.5px] font-semibold transition ${
+                        voiceEngine === 'whisper'
+                          ? 'bg-[#141413] text-[#FAF8F4]'
+                          : 'text-[#57534E] hover:text-[#141413]'
+                      }`}
+                    >
+                      Multilingual AI (Local Whisper)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVoiceEngine('web-speech')}
+                      aria-pressed={voiceEngine === 'web-speech'}
+                      className={`whitespace-nowrap rounded-full px-3 py-1 font-mono text-[10.5px] font-semibold transition ${
+                        voiceEngine === 'web-speech'
+                          ? 'bg-[#141413] text-[#FAF8F4]'
+                          : 'text-[#57534E] hover:text-[#141413]'
+                      }`}
+                    >
+                      Instant Browser Mic
+                    </button>
+                  </div>
+
+                  {isListening && (
+                    <button
+                      type="button"
+                      onClick={startCapture}
+                      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#141413] px-4 py-1.5 font-mono text-[11px] font-bold text-[#FAF8F4] shadow-sm transition hover:bg-[#E85D2A]"
+                    >
+                      <span>Done Speaking</span>
+                    </button>
+                  )}
+
+                  {modelProgress !== null && (
+                    <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[#E85D2A]/25 bg-white/85 px-3 py-1 font-mono text-[10.5px] font-semibold text-[#E85D2A]">
+                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#E85D2A]" />
+                      Loading Multilingual Voice AI ({modelProgress}%)...
+                    </span>
+                  )}
+                </div>
+
                 {(interimText || micError) && (
-                  <p className="mt-5 text-xs font-medium text-[#57534E]" aria-live="polite">
+                  <p className="mt-4 text-xs font-medium text-[#57534E]" aria-live="polite">
                     {micError || interimText}
                   </p>
                 )}
@@ -661,6 +720,37 @@ export function App() {
                   </span>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    <div
+                      role="group"
+                      aria-label="Speech Recognition Engine"
+                      className="inline-flex items-center rounded-full border border-[#E5E0D5] bg-[#FAF8F4] p-0.5"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setVoiceEngine('whisper')}
+                        aria-pressed={voiceEngine === 'whisper'}
+                        className={`whitespace-nowrap rounded-full px-2.5 py-1 font-mono text-[10px] font-semibold transition ${
+                          voiceEngine === 'whisper'
+                            ? 'bg-[#141413] text-[#FAF8F4]'
+                            : 'text-[#57534E] hover:text-[#141413]'
+                        }`}
+                      >
+                        Whisper AI
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setVoiceEngine('web-speech')}
+                        aria-pressed={voiceEngine === 'web-speech'}
+                        className={`whitespace-nowrap rounded-full px-2.5 py-1 font-mono text-[10px] font-semibold transition ${
+                          voiceEngine === 'web-speech'
+                            ? 'bg-[#141413] text-[#FAF8F4]'
+                            : 'text-[#57534E] hover:text-[#141413]'
+                        }`}
+                      >
+                        Browser Mic
+                      </button>
+                    </div>
+
                     <button
                       type="button"
                       onClick={startCapture}
@@ -671,7 +761,7 @@ export function App() {
                       }`}
                     >
                       <Mic className="h-3.5 w-3.5" />
-                      <span>{isListening ? 'Listening…' : 'Speak more'}</span>
+                      <span>{isListening ? 'Done Speaking' : 'Speak more'}</span>
                     </button>
 
                     <button
@@ -693,6 +783,21 @@ export function App() {
                     </button>
                   </div>
                 </div>
+
+                {modelProgress !== null && (
+                  <div className="mt-3">
+                    <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[#E85D2A]/25 bg-[#E85D2A]/8 px-3 py-1 font-mono text-[10.5px] font-semibold text-[#E85D2A]">
+                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#E85D2A]" />
+                      Loading Multilingual Voice AI ({modelProgress}%)...
+                    </span>
+                  </div>
+                )}
+
+                {micError && (
+                  <p className="mt-3 text-xs font-medium text-[#9A3311]" role="status">
+                    {micError}
+                  </p>
+                )}
 
                 {(interimText || latestUserEntry?.text) && (
                   <p className="mt-3 text-sm leading-relaxed text-[#141413]" aria-live="polite">
@@ -751,7 +856,8 @@ export function App() {
               </AnimatePresence>
             </motion.div>
           )}
-        </AnimatePresence>
+          </AnimatePresence>
+        </div>
       </div>
     </MotionConfig>
   );

@@ -237,6 +237,16 @@ describe('VaaniSetu Multilingual & Code-Mixed Slot Extraction', () => {
       { ...EMPTY_PROFILE }
     );
     expect(btechStudentRes.detectedCategory).toBe('student');
+
+    const teluguFarmerRes = extractSlotsFromUtterance(
+      'తెలంగాణ 3 ఎకరాలు వరి పంట 1.5 లక్షలు',
+      { ...EMPTY_PROFILE }
+    );
+    expect(teluguFarmerRes.detectedCategory).toBe('farmer');
+    expect(teluguFarmerRes.updatedProfile.state).toBe('Telangana');
+    expect(teluguFarmerRes.updatedProfile.landholdingAcres).toBe(3);
+    expect(teluguFarmerRes.updatedProfile.cropType).toBe('Paddy / Rice');
+    expect(teluguFarmerRes.updatedProfile.familyIncome).toBe(150000);
   });
 });
 
