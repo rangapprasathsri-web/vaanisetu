@@ -1,12 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
-import {
-  ConfirmationResult,
-  GoogleAuthProvider,
-  RecaptchaVerifier,
-  signInWithPhoneNumber,
-  signInWithPopup
-} from 'firebase/auth';
+import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { ArrowRight, CheckCircle2, Phone, ShieldCheck, UserCheck } from 'lucide-react';
 import { firebaseAuth, isFirebaseConfigured } from '../services/firebase';
 import { LocalAuthUser } from './Header';
@@ -18,63 +12,36 @@ interface LoginPageProps {
 }
 
 type LoginTab = 'phone' | 'quick';
+type OtpMode = 'twilio' | 'demo';
 
-function formatFirebaseAuthError(err: unknown): string {
+function formatGoogleAuthError(err: unknown): string {
   const code =
     typeof err === 'object' && err !== null && 'code' in err
       ? String((err as { code?: string }).code)
       : '';
 
-  switch (code) {
-    case 'auth/invalid-verification-code':
-      return 'Invalid OTP code. Please check the 6-digit SMS code and try again.';
-    case 'auth/too-many-requests':
-      return 'Too many OTP attempts. Please wait a few minutes or continue as Guest.';
-    case 'auth/billing-not-enabled':
-      return 'SMS billing is not enabled on this Firebase project. Use Quick Citizen Sign-In or Guest mode.';
-    case 'auth/quota-exceeded':
-      return 'SMS OTP quota exceeded for today. Use Quick Citizen Sign-In or Guest mode.';
-    case 'auth/invalid-phone-number':
-      return 'Please enter a valid 10-digit Indian mobile number.';
-    case 'auth/popup-closed-by-user':
-      return 'Google sign-in popup was closed before completing sign-in.';
-    case 'auth/unauthorized-domain':
-      return 'This domain is not authorized in Firebase Authentication Settings.';
-    default:
-      return err instanceof Error ? err.message : 'Unable to verify OTP. Please try again.';
+  if (code === 'auth/popup-closed-by-user') {
+    return 'Google sign-in popup was closed before completing sign-in.';
   }
+  if (code === 'auth/unauthorized-domain') {
+    return 'This domain is not authorized in Firebase Authentication Settings.';
+  }
+  return err instanceof Error ? err.message : 'Unable to sign in with Google.';
 }
 
 export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPageProps) {
   const [tab, setTab] = useState<LoginTab>('phone');
-  const [phone, setPhone] = useState(isFirebaseConfigured ? '' : '9876543210');
+  const [phone, setPhone] = useState('9876543210');
   const [otpSent, setOtpSent] = useState(false);
+  const [otpMode, setOtpMode] = useState<OtpMode>('demo');
+  const [isDemoMode, setIsDemoMode] = useState(false);
+  const [sentNotice, setSentNotice] = useState<string | null>(null);
   const [otp, setOtp] = useState('');
   const [phoneName, setPhoneName] = useState('');
   const [quickName, setQuickName] = useState('');
   const [quickState, setQuickState] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-
-  const recaptchaRef = useRef<RecaptchaVerifier | null>(null);
-  const confirmationRef = useRef<ConfirmationResult | null>(null);
-
-  const cleanupRecaptcha = () => {
-    if (recaptchaRef.current) {
-      try {
-        recaptchaRef.current.clear();
-      } catch {
-        // Ignore cleanup errors
-      }
-      recaptchaRef.current = null;
-    }
-  };
-
-  useEffect(() => {
-    return () => {
-      cleanupRecaptcha();
-    };
-  }, []);
 
   const handlePhoneSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -88,52 +55,72 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
         return;
       }
 
-      if (isFirebaseConfigured && firebaseAuth) {
-        setSubmitting(true);
-        try {
-          cleanupRecaptcha();
-          const verifier = new RecaptchaVerifier(firebaseAuth, 'recaptcha-container', {
-            size: 'invisible'
-          });
-          recaptchaRef.current = verifier;
-          const formattedPhone = `+91${digits}`;
-          const confirmation = await signInWithPhoneNumber(firebaseAuth, formattedPhone, verifier);
-          confirmationRef.current = confirmation;
-          setOtpSent(true);
-        } catch (err) {
-          cleanupRecaptcha();
-          setError(formatFirebaseAuthError(err));
-        } finally {
-          setSubmitting(false);
-        }
-        return;
-      }
+      setSubmitting(true);
+      try {
+        const res = await fetch('/api/otp-send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: digits })
+        });
 
-      // Zero-Key Local Demo Mode fallback
-      setOtpSent(true);
-      setOtp('123456');
+        if (res.ok) {
+          setOtpMode('twilio');
+          setIsDemoMode(false);
+          setOtpSent(true);
+          setOtp('');
+          setSentNotice(`OTP sent to +91 ${digits}`);
+          return;
+        }
+
+        if (res.status === 501 || res.status === 404 || res.status === 405) {
+          setOtpMode('demo');
+          setIsDemoMode(true);
+          setOtpSent(true);
+          setOtp('123456');
+          setSentNotice(null);
+          return;
+        }
+
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(errData.error || 'Could not send OTP. Please try again.');
+      } catch {
+        // Local offline / Docker zero-key fallback
+        setOtpMode('demo');
+        setIsDemoMode(true);
+        setOtpSent(true);
+        setOtp('123456');
+        setSentNotice(null);
+      } finally {
+        setSubmitting(false);
+      }
       return;
     }
 
-    if (isFirebaseConfigured && confirmationRef.current) {
-      if (otp.trim().length < 6) {
+    if (otpMode === 'twilio') {
+      if (otp.trim().length < 4) {
         setError('Enter the 6-digit SMS verification code.');
         return;
       }
+
       setSubmitting(true);
       try {
-        const cred = await confirmationRef.current.confirm(otp.trim());
-        onSuccess({
-          uid: cred.user.uid,
-          name:
-            phoneName.trim() ||
-            cred.user.displayName ||
-            `Citizen (${digits.slice(-4)})`,
-          phone: cred.user.phoneNumber || `+91 ${digits}`,
-          signedInAt: Date.now()
+        const res = await fetch('/api/otp-verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: digits, code: otp.trim() })
         });
-      } catch (err) {
-        setError(formatFirebaseAuthError(err));
+        const data = (await res.json().catch(() => ({}))) as { verified?: boolean; error?: string };
+        if (res.ok && data.verified) {
+          onSuccess({
+            name: phoneName.trim() || `Citizen (${digits.slice(-4)})`,
+            phone: `+91 ${digits}`,
+            signedInAt: Date.now()
+          });
+          return;
+        }
+        setError(data.error || 'Invalid or expired OTP code. Please try again.');
+      } catch {
+        setError('Unable to verify OTP right now. Please try again.');
       } finally {
         setSubmitting(false);
       }
@@ -181,7 +168,7 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
         signedInAt: Date.now()
       });
     } catch (err) {
-      setError(formatFirebaseAuthError(err));
+      setError(formatGoogleAuthError(err));
     } finally {
       setSubmitting(false);
     }
@@ -196,8 +183,6 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
       transition={{ duration: 0.25 }}
       className="mx-auto flex min-h-[82vh] max-w-md flex-col items-center justify-center px-4 py-10"
     >
-      <div id="recaptcha-container" />
-
       <div className="relative w-full overflow-hidden rounded-3xl border border-white/80 bg-white/55 p-7 shadow-[0_8px_40px_rgba(20,20,19,0.06)] backdrop-blur-2xl sm:p-8">
         {/* Specular top-edge highlight */}
         <div
@@ -215,11 +200,9 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
             VaaniSetu
           </button>
           <p className="mt-1.5 text-xs text-[#57534E]">
-            {isFirebaseConfigured
-              ? 'SMS Phone Verification · Pre-fills your Verified Civic Pass'
-              : 'Zero-key local sign-in · Pre-fills your Verified Civic Pass'}
+            Phone verification &amp; local citizen sign-in · Pre-fills your Civic Pass
           </p>
-          {!isFirebaseConfigured && (
+          {isDemoMode && (
             <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[#141413]/10 bg-white/75 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#57534E]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#157A54]" />
               Local Demo Mode
@@ -279,6 +262,15 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
           </div>
         )}
 
+        {sentNotice && !error && (
+          <div
+            role="status"
+            className="mt-4 rounded-xl border border-[#157A54]/30 bg-[#157A54]/10 px-3 py-2 text-xs font-medium text-[#157A54]"
+          >
+            {sentNotice}
+          </div>
+        )}
+
         {tab === 'phone' ? (
           <form onSubmit={handlePhoneSubmit} className="mt-5 space-y-4">
             <div>
@@ -293,7 +285,7 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="9876543210"
                   maxLength={10}
-                  disabled={otpSent && isFirebaseConfigured}
+                  disabled={otpSent && otpMode === 'twilio'}
                   className="w-full bg-transparent font-mono text-sm font-semibold text-[#141413] outline-none disabled:opacity-60"
                 />
               </div>
@@ -317,9 +309,9 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
                 <div>
                   <div className="flex items-center justify-between">
                     <label className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E]">
-                      {isFirebaseConfigured ? 'SMS OTP' : 'Demo OTP'}
+                      {otpMode === 'twilio' ? 'SMS OTP' : 'Demo OTP'}
                     </label>
-                    {!isFirebaseConfigured && (
+                    {otpMode === 'demo' && (
                       <span className="font-mono text-[10.5px] font-semibold text-[#157A54]">
                         Demo code: 123456
                       </span>
@@ -329,7 +321,7 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
                     type="text"
                     value={otp}
                     onChange={(e) => setOtp(e.target.value)}
-                    placeholder={isFirebaseConfigured ? '6-digit SMS code' : '123456'}
+                    placeholder={otpMode === 'twilio' ? '6-digit SMS code' : '123456'}
                     maxLength={6}
                     className="mt-1.5 w-full rounded-xl border border-[#141413]/10 bg-white/75 px-3.5 py-2 font-mono text-sm font-bold tracking-widest text-[#141413] outline-none backdrop-blur-md focus:border-[#141413]"
                   />
@@ -351,7 +343,7 @@ export function LoginPage({ onSuccess, onContinueGuest, onGoHome }: LoginPagePro
                 </>
               ) : (
                 <>
-                  <span>{isFirebaseConfigured ? 'Send SMS OTP' : 'Send Demo OTP'}</span>
+                  <span>Send OTP</span>
                   <ArrowRight className="h-4 w-4" />
                 </>
               )}
