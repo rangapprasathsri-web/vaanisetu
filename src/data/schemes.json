@@ -1,0 +1,826 @@
+[
+  {
+    "id": "pm-kisan-2026",
+    "persona": "farmer",
+    "name": "Pradhan Mantri Kisan Samman Nidhi (PM-KISAN)",
+    "shortName": "PM-KISAN",
+    "provider": "Ministry of Agriculture & Farmers Welfare",
+    "portal": "PM-KISAN Official Portal",
+    "annualBenefitInr": 6000,
+    "benefitSummary": "₹6,000/year direct income support in 3 equal ₹2,000 DBT installments to cultivable landholding farmer families",
+    "deadline": "Open Rolling (2026–27)",
+    "requiredDocuments": [
+      "Aadhaar Card & Aadhaar-Seeded Bank Account",
+      "Land Ownership Record (Patta / Chitta / Khatauni)",
+      "e-KYC Verification via CSC / PM-KISAN App"
+    ],
+    "officialUrl": "https://pmkisan.gov.in",
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ],
+      "minLandAcres": 0.1,
+      "maxIncomeInr": 600000
+    }
+  },
+  {
+    "id": "pmfby-2026",
+    "persona": "farmer",
+    "name": "Pradhan Mantri Fasal Bima Yojana (PMFBY)",
+    "shortName": "PM Fasal Bima (PMFBY)",
+    "provider": "Ministry of Agriculture & Farmers Welfare",
+    "portal": "PM Fasal Bima Yojana Portal",
+    "annualBenefitInr": 50000,
+    "benefitSummary": "Subsidized crop insurance (2% Kharif, 1.5% Rabi premium) covering yield loss, flood, drought & post-harvest damage",
+    "deadline": "31 Jul (Kharif) / 31 Dec (Rabi)",
+    "requiredDocuments": [
+      "Land Record (RoR / Lease Agreement)",
+      "Sowing Certificate from Village Revenue Officer",
+      "Aadhaar Card & Bank Passbook"
+    ],
+    "officialUrl": "https://pmfby.gov.in",
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ],
+      "minLandAcres": 0.1,
+      "requiresCropType": true
+    }
+  },
+  {
+    "id": "kcc-2026",
+    "persona": "farmer",
+    "name": "Kisan Credit Card (KCC) with Interest Subvention",
+    "shortName": "Kisan Credit Card",
+    "provider": "NABARD / Dept. of Financial Services",
+    "portal": "JanSamarth KCC Portal",
+    "annualBenefitInr": 12000,
+    "benefitSummary": "Short-term crop & allied credit up to ₹3,00,000 at 4% effective annual interest on prompt repayment",
+    "deadline": "Open Rolling",
+    "requiredDocuments": [
+      "Cultivable Land Record / Tenant Farmer Certificate",
+      "Crop Sowing Declaration",
+      "Aadhaar & PAN / Bank KYC"
+    ],
+    "officialUrl": "https://www.jansamarth.in",
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ],
+      "minLandAcres": 0.25,
+      "requiresCropType": true
+    }
+  },
+  {
+    "id": "soil-health-card-2026",
+    "persona": "farmer",
+    "name": "Soil Health Card (SHC) & Micronutrient Advisory",
+    "shortName": "Soil Health Card",
+    "provider": "Department of Agriculture & Cooperation",
+    "portal": "Soil Health Card Portal",
+    "annualBenefitInr": 3500,
+    "benefitSummary": "Free laboratory testing of 12 soil parameters & crop-wise fertilizer reduction advisory saving input costs",
+    "deadline": "Open Rolling",
+    "requiredDocuments": [
+      "Aadhaar Number & Mobile Number",
+      "Farm Survey / Khasra Number"
+    ],
+    "officialUrl": "https://soilhealth.dac.gov.in",
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ],
+      "minLandAcres": 0.05
+    }
+  },
+  {
+    "id": "pm-vishwakarma-2026",
+    "persona": "artisan",
+    "name": "PM Vishwakarma Kaushal Samman Scheme",
+    "shortName": "PM Vishwakarma",
+    "provider": "Ministry of Micro, Small & Medium Enterprises (MSME)",
+    "portal": "PM Vishwakarma Portal",
+    "annualBenefitInr": 115000,
+    "benefitSummary": "PM Vishwakarma Certificate & ID, ₹15,000 toolkit e-voucher, ₹500/day skill stipend + collateral-free loan up to ₹3 Lakh (₹1L + ₹2L tranches at 5%)",
+    "deadline": "Open Rolling (18 Notified Traditional Trades)",
+    "requiredDocuments": [
+      "Aadhaar & Ration Card (1 member per family rule)",
+      "Active Bank Account Linked with Aadhaar",
+      "Self-Declaration: No Family Member in Govt Service"
+    ],
+    "officialUrl": "https://pmvishwakarma.gov.in",
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ],
+      "notifiedTrades": [
+        "Carpenter",
+        "Boat Maker",
+        "Armourer",
+        "Blacksmith",
+        "Hammer & Tool Kit Maker",
+        "Locksmith",
+        "Goldsmith",
+        "Potter",
+        "Sculptor",
+        "Cobbler",
+        "Mason",
+        "Basket / Mat / Broom Maker",
+        "Doll & Toy Maker",
+        "Barber",
+        "Garland Maker",
+        "Washerman",
+        "Tailor",
+        "Fishing Net Maker"
+      ],
+      "minAge": 18,
+      "disallowGovtFamilyMember": true
+    }
+  },
+  {
+    "id": "pm-svanidhi-2026",
+    "persona": "artisan",
+    "name": "PM Street Vendor's AtmaNirbhar Nidhi (PM SVANidhi)",
+    "shortName": "PM SVANidhi",
+    "provider": "Ministry of Housing & Urban Affairs",
+    "portal": "PM SVANidhi Portal",
+    "annualBenefitInr": 50000,
+    "benefitSummary": "Collateral-free working capital in progressive tranches (₹10,000 -> ₹20,000 -> ₹50,000) with 7% interest subsidy & UPI cashback",
+    "deadline": "Open Rolling",
+    "requiredDocuments": [
+      "Vending Certificate / ULB Letter of Recommendation (LoR)",
+      "Aadhaar Card & Bank Account with UPI",
+      "Passport Size Photo"
+    ],
+    "officialUrl": "https://pmsvanidhi.mohua.gov.in",
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ],
+      "notifiedTrades": [
+        "Street Vendor",
+        "Garland Maker",
+        "Cobbler",
+        "Barber",
+        "Tailor",
+        "Basket / Mat / Broom Maker"
+      ],
+      "minAge": 18
+    }
+  },
+  {
+    "id": "pm-mudra-2026",
+    "persona": "artisan",
+    "name": "Pradhan Mantri MUDRA Yojana (Shishu / Kishore / Tarun)",
+    "shortName": "PM MUDRA Yojana",
+    "provider": "Department of Financial Services / MUDRA",
+    "portal": "JanSamarth MUDRA Portal",
+    "annualBenefitInr": 100000,
+    "benefitSummary": "Collateral-free micro-enterprise credit: Shishu (up to ₹50,000), Kishore (₹50,000–₹5L), Tarun (up to ₹10L) for artisans & small shops",
+    "deadline": "Open Rolling",
+    "requiredDocuments": [
+      "Aadhaar, PAN & Business Activity Proof",
+      "Udyam Assist / Micro-Enterprise Registration",
+      "6-Month Bank Statement (if existing business)"
+    ],
+    "officialUrl": "https://www.jansamarth.in",
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ],
+      "requiresAnyTrade": true,
+      "minAge": 18,
+      "maxIncomeInr": 800000
+    }
+  },
+  {
+    "id": "pm-yasasvi-2026",
+    "persona": "student",
+    "name": "PM YASASVI Central Sector Scheme of Top Class Education",
+    "shortName": "PM YASASVI",
+    "provider": "Ministry of Social Justice & Empowerment",
+    "portal": "National Scholarship Portal (NSP)",
+    "annualBenefitInr": 125000,
+    "benefitSummary": "₹75,000/yr (Class 9–10) to ₹1,25,000/yr (Class 11–12) covering tuition, hostel & books",
+    "deadline": "31 Oct 2026",
+    "requiredDocuments": [
+      "OTR (One-Time Registration) ID on NSP",
+      "Family Income Certificate (<= ₹2.5 Lakh)",
+      "OBC / EBC / DNT Caste Certificate",
+      "Previous Class Marksheet (>= 60%)",
+      "Aadhaar-Seeded Bank Passbook"
+    ],
+    "officialUrl": "https://scholarships.gov.in",
+    "rules": {
+      "eligibleCategories": [
+        "OBC",
+        "EWS"
+      ],
+      "eligibleCourses": [
+        "school_9_10",
+        "class_11_12"
+      ],
+      "eligibleStates": [
+        "All India"
+      ],
+      "maxIncomeInr": 250000,
+      "minMarksPercent": 60
+    }
+  },
+  {
+    "id": "pm-usp-csss-2026",
+    "persona": "student",
+    "name": "PM-USP Central Sector Scheme of Scholarships for College & University Students",
+    "shortName": "PM-USP CSSS",
+    "provider": "Department of Higher Education, Govt. of India",
+    "portal": "National Scholarship Portal (NSP)",
+    "annualBenefitInr": 20000,
+    "benefitSummary": "₹12,000/yr for first 3 years of UG, ₹20,000/yr for 4th/5th year & PG",
+    "deadline": "31 Oct 2026",
+    "requiredDocuments": [
+      "Class 12 Board Marksheet (>= 80%)",
+      "Family Income Certificate (<= ₹4.5 Lakh)",
+      "College Bonafide & Fee Receipt",
+      "NSP OTR ID & Aadhaar e-KYC"
+    ],
+    "officialUrl": "https://scholarships.gov.in",
+    "rules": {
+      "eligibleCategories": [
+        "General",
+        "OBC",
+        "SC",
+        "ST",
+        "EWS",
+        "Minority"
+      ],
+      "eligibleCourses": [
+        "ug_general",
+        "ug_engineering",
+        "ug_medical",
+        "pg"
+      ],
+      "eligibleStates": [
+        "All India"
+      ],
+      "maxIncomeInr": 450000,
+      "minMarksPercent": 80
+    }
+  },
+  {
+    "id": "aicte-pragati-2026",
+    "persona": "student",
+    "name": "AICTE Pragati Scholarship Scheme for Girl Students",
+    "shortName": "AICTE Pragati",
+    "provider": "All India Council for Technical Education (AICTE)",
+    "portal": "National Scholarship Portal (NSP)",
+    "annualBenefitInr": 50000,
+    "benefitSummary": "₹50,000/year lump sum for tuition, laptop, books & equipment",
+    "deadline": "31 Oct 2026",
+    "requiredDocuments": [
+      "AICTE Approved College Admission Letter",
+      "Family Income Certificate (<= ₹8 Lakh)",
+      "Class 10 / 12 Marksheet",
+      "Aadhaar-Seeded Bank Account"
+    ],
+    "officialUrl": "https://scholarships.gov.in",
+    "rules": {
+      "eligibleCategories": [
+        "General",
+        "OBC",
+        "SC",
+        "ST",
+        "EWS",
+        "Minority"
+      ],
+      "eligibleCourses": [
+        "diploma",
+        "ug_engineering"
+      ],
+      "eligibleStates": [
+        "All India"
+      ],
+      "eligibleGenders": [
+        "Female"
+      ],
+      "maxIncomeInr": 800000,
+      "minMarksPercent": 50
+    }
+  },
+  {
+    "id": "post-matric-sc-2026",
+    "persona": "student",
+    "name": "Post-Matric Scholarship for Scheduled Caste (SC) Students",
+    "shortName": "Post-Matric SC",
+    "provider": "Ministry of Social Justice & Empowerment",
+    "portal": "National Scholarship Portal (NSP)",
+    "annualBenefitInr": 45000,
+    "benefitSummary": "100% compulsory non-refundable tuition fee waiver + ₹3,000–₹13,500 academic allowance",
+    "deadline": "15 Nov 2026",
+    "requiredDocuments": [
+      "Valid SC Community / Caste Certificate",
+      "Family Income Certificate (<= ₹2.5 Lakh)",
+      "Previous Year Pass Marksheet",
+      "Aadhaar-Seeded Bank Passbook"
+    ],
+    "officialUrl": "https://scholarships.gov.in",
+    "rules": {
+      "eligibleCategories": [
+        "SC"
+      ],
+      "eligibleCourses": [
+        "class_11_12",
+        "diploma",
+        "ug_general",
+        "ug_engineering",
+        "ug_medical",
+        "pg"
+      ],
+      "eligibleStates": [
+        "All India"
+      ],
+      "maxIncomeInr": 250000,
+      "minMarksPercent": 40
+    }
+  },
+  {
+    "id": "post-matric-st-2026",
+    "persona": "student",
+    "name": "Post-Matric Scholarship for Scheduled Tribe (ST) Students",
+    "shortName": "Post-Matric ST",
+    "provider": "Ministry of Tribal Affairs",
+    "portal": "National Scholarship Portal (NSP)",
+    "annualBenefitInr": 48000,
+    "benefitSummary": "Full tuition & exam fee reimbursement + ₹1,200/month hosteller maintenance",
+    "deadline": "15 Nov 2026",
+    "requiredDocuments": [
+      "Valid ST Tribe Certificate",
+      "Family Income Certificate (<= ₹2.5 Lakh)",
+      "Bonafide Student Certificate",
+      "Aadhaar-Seeded Bank Account"
+    ],
+    "officialUrl": "https://scholarships.gov.in",
+    "rules": {
+      "eligibleCategories": [
+        "ST"
+      ],
+      "eligibleCourses": [
+        "class_11_12",
+        "diploma",
+        "ug_general",
+        "ug_engineering",
+        "ug_medical",
+        "pg"
+      ],
+      "eligibleStates": [
+        "All India"
+      ],
+      "maxIncomeInr": 250000,
+      "minMarksPercent": 40
+    }
+  },
+  {
+    "id": "post-matric-obc-2026",
+    "persona": "student",
+    "name": "PM-YASASVI Post-Matric Scholarship for OBC / EBC / DNT Students",
+    "shortName": "Post-Matric OBC",
+    "provider": "Ministry of Social Justice & Empowerment",
+    "portal": "National Scholarship Portal (NSP)",
+    "annualBenefitInr": 20000,
+    "benefitSummary": "₹5,000 to ₹20,000/yr academic allowance + State tuition fee support",
+    "deadline": "15 Nov 2026",
+    "requiredDocuments": [
+      "Non-Creamy Layer OBC / EBC Certificate",
+      "Family Income Certificate (<= ₹2.5 Lakh)",
+      "OTR ID & Institution Verification",
+      "Aadhaar-Seeded Bank Account"
+    ],
+    "officialUrl": "https://scholarships.gov.in",
+    "rules": {
+      "eligibleCategories": [
+        "OBC",
+        "EWS"
+      ],
+      "eligibleCourses": [
+        "class_11_12",
+        "diploma",
+        "ug_general",
+        "ug_engineering",
+        "ug_medical",
+        "pg"
+      ],
+      "eligibleStates": [
+        "All India"
+      ],
+      "maxIncomeInr": 250000,
+      "minMarksPercent": 45
+    }
+  },
+  {
+    "id": "tn-pudhumai-penn-2026",
+    "persona": "student",
+    "name": "Tamil Nadu Pudhumai Penn Scheme (Moovalur Ramamirtham Ammaiyar)",
+    "shortName": "TN Pudhumai Penn",
+    "provider": "Government of Tamil Nadu (Social Welfare Dept.)",
+    "portal": "TN Pudhumai Penn Portal",
+    "annualBenefitInr": 12000,
+    "benefitSummary": "₹1,000/month (₹12,000/yr) direct bank transfer for girl students until UG/Diploma completion",
+    "deadline": "Open Rolling (Academic Year 2026–27)",
+    "requiredDocuments": [
+      "EMIS ID proving Class 6–12 in Govt / Govt-Aided School",
+      "College UMIS Enrollment & Bonafide",
+      "Aadhaar-Seeded Bank Account"
+    ],
+    "officialUrl": "https://www.pudhumaipenn.tn.gov.in",
+    "rules": {
+      "eligibleCategories": [
+        "General",
+        "OBC",
+        "SC",
+        "ST",
+        "EWS",
+        "Minority"
+      ],
+      "eligibleCourses": [
+        "diploma",
+        "ug_general",
+        "ug_engineering",
+        "ug_medical"
+      ],
+      "eligibleStates": [
+        "Tamil Nadu"
+      ],
+      "eligibleGenders": [
+        "Female"
+      ],
+      "requiresGovtSchool": true
+    }
+  },
+  {
+    "id": "tn-tamil-pudhalvan-2026",
+    "persona": "student",
+    "name": "Tamil Nadu Tamil Pudhalvan Scheme",
+    "shortName": "Tamil Pudhalvan",
+    "provider": "Government of Tamil Nadu",
+    "portal": "TN UMIS Scholarship Portal",
+    "annualBenefitInr": 12000,
+    "benefitSummary": "₹1,000/month (₹12,000/yr) DBT assistance for boys from Govt / Govt-Aided schools in higher education",
+    "deadline": "Open Rolling (Academic Year 2026–27)",
+    "requiredDocuments": [
+      "EMIS Number (Class 6–12 Govt / Govt-Aided School)",
+      "College UMIS Student Registration",
+      "Aadhaar-Seeded Student Bank Passbook"
+    ],
+    "officialUrl": "https://umis.tn.gov.in",
+    "rules": {
+      "eligibleCategories": [
+        "General",
+        "OBC",
+        "SC",
+        "ST",
+        "EWS",
+        "Minority"
+      ],
+      "eligibleCourses": [
+        "diploma",
+        "ug_general",
+        "ug_engineering",
+        "ug_medical"
+      ],
+      "eligibleStates": [
+        "Tamil Nadu"
+      ],
+      "eligibleGenders": [
+        "Male"
+      ],
+      "requiresGovtSchool": true
+    }
+  },
+  {
+    "id": "tn-first-graduate-2026",
+    "persona": "student",
+    "name": "Tamil Nadu First Graduate Tuition Fee Concession",
+    "shortName": "TN First Graduate",
+    "provider": "Directorate of Technical Education, Tamil Nadu",
+    "portal": "TN e-Sevai Portal",
+    "annualBenefitInr": 25000,
+    "benefitSummary": "₹25,000/year tuition fee waiver in Engineering, Medical & Professional colleges",
+    "deadline": "During Admission Counseling 2026",
+    "requiredDocuments": [
+      "First Graduate Certificate from Tahsildar (e-Sevai)",
+      "Family Ration Card / Smart Card",
+      "College Allotment Order"
+    ],
+    "officialUrl": "https://www.tnesevai.tn.gov.in",
+    "rules": {
+      "eligibleCategories": [
+        "General",
+        "OBC",
+        "SC",
+        "ST",
+        "EWS",
+        "Minority"
+      ],
+      "eligibleCourses": [
+        "ug_engineering",
+        "ug_medical",
+        "diploma",
+        "ug_general"
+      ],
+      "eligibleStates": [
+        "Tamil Nadu"
+      ],
+      "minMarksPercent": 45,
+      "requiresFirstGen": true
+    }
+  },
+  {
+    "id": "nmms-2026",
+    "persona": "student",
+    "name": "National Means-cum-Merit Scholarship (NMMS)",
+    "shortName": "NMMS Scheme",
+    "provider": "Department of School Education & Literacy, Govt. of India",
+    "portal": "National Scholarship Portal (NSP)",
+    "annualBenefitInr": 12000,
+    "benefitSummary": "₹12,000/year (₹1,000/month) from Class 9 through Class 12",
+    "deadline": "30 Sep 2026",
+    "requiredDocuments": [
+      "NMMS State Exam Selection Certificate",
+      "Family Income Certificate (<= ₹3.5 Lakh)",
+      "Govt / Aided School Bonafide Certificate"
+    ],
+    "officialUrl": "https://scholarships.gov.in",
+    "rules": {
+      "eligibleCategories": [
+        "General",
+        "OBC",
+        "SC",
+        "ST",
+        "EWS",
+        "Minority"
+      ],
+      "eligibleCourses": [
+        "school_9_10",
+        "class_11_12"
+      ],
+      "eligibleStates": [
+        "All India"
+      ],
+      "maxIncomeInr": 350000,
+      "minMarksPercent": 55,
+      "requiresGovtSchool": true
+    }
+  },
+  {
+    "id": "post-matric-minority-2026",
+    "persona": "student",
+    "name": "Post-Matric & Merit-cum-Means Scholarship for Minorities",
+    "shortName": "Minority Post-Matric",
+    "provider": "Ministry of Minority Affairs",
+    "portal": "National Scholarship Portal (NSP)",
+    "annualBenefitInr": 30000,
+    "benefitSummary": "Up to ₹20,000 tuition reimbursement + ₹10,000/yr maintenance allowance",
+    "deadline": "31 Oct 2026",
+    "requiredDocuments": [
+      "Self-Certified Minority Community Declaration",
+      "Family Income Certificate (<= ₹2.5 Lakh)",
+      "Previous Exam Marksheet (>= 50%)"
+    ],
+    "officialUrl": "https://scholarships.gov.in",
+    "rules": {
+      "eligibleCategories": [
+        "Minority"
+      ],
+      "eligibleCourses": [
+        "class_11_12",
+        "diploma",
+        "ug_general",
+        "ug_engineering",
+        "ug_medical",
+        "pg"
+      ],
+      "eligibleStates": [
+        "All India"
+      ],
+      "maxIncomeInr": 250000,
+      "minMarksPercent": 50
+    }
+  },
+  {
+    "id": "top-class-sc-2026",
+    "persona": "student",
+    "name": "Central Sector Top Class Education Scholarship for SC Students",
+    "shortName": "Top Class SC",
+    "provider": "Ministry of Social Justice & Empowerment",
+    "portal": "National Scholarship Portal (NSP)",
+    "annualBenefitInr": 200000,
+    "benefitSummary": "Full tuition up to ₹2,00,000/yr + ₹3,000/mo living expense + ₹45,000 laptop grant",
+    "deadline": "31 Oct 2026",
+    "requiredDocuments": [
+      "SC Caste Certificate",
+      "Family Income Certificate (<= ₹8 Lakh)",
+      "Admission Proof in Notified Premier Institution"
+    ],
+    "officialUrl": "https://scholarships.gov.in",
+    "rules": {
+      "eligibleCategories": [
+        "SC"
+      ],
+      "eligibleCourses": [
+        "ug_engineering",
+        "ug_medical",
+        "pg"
+      ],
+      "eligibleStates": [
+        "All India"
+      ],
+      "maxIncomeInr": 800000,
+      "minMarksPercent": 60
+    }
+  },
+  {
+    "id": "dst-inspire-she-2026",
+    "persona": "student",
+    "name": "DST INSPIRE Scholarship for Higher Education (SHE)",
+    "shortName": "DST INSPIRE SHE",
+    "provider": "Department of Science & Technology, Govt. of India",
+    "portal": "DST INSPIRE Portal",
+    "annualBenefitInr": 80000,
+    "benefitSummary": "₹60,000/year cash scholarship + ₹20,000/year summer mentorship grant",
+    "deadline": "09 Nov 2026",
+    "requiredDocuments": [
+      "Class 12 Top 1% Board Advisory / Marksheet",
+      "B.Sc / Integrated M.Sc Natural Sciences Enrollment",
+      "SBI Bank Account Linked with Aadhaar"
+    ],
+    "officialUrl": "https://online-inspire.gov.in",
+    "rules": {
+      "eligibleCategories": [
+        "General",
+        "OBC",
+        "SC",
+        "ST",
+        "EWS",
+        "Minority"
+      ],
+      "eligibleCourses": [
+        "ug_general",
+        "pg"
+      ],
+      "eligibleStates": [
+        "All India"
+      ],
+      "minMarksPercent": 88
+    }
+  },
+  {
+    "id": "aicte-swanath-2026",
+    "persona": "student",
+    "name": "AICTE Swanath Scholarship Scheme (Orphan / Armed Forces / Covid-Affected)",
+    "shortName": "AICTE Swanath",
+    "provider": "All India Council for Technical Education (AICTE)",
+    "portal": "National Scholarship Portal (NSP)",
+    "annualBenefitInr": 50000,
+    "benefitSummary": "₹50,000/year per annum for every year of Technical Degree or Diploma study",
+    "deadline": "31 Oct 2026",
+    "requiredDocuments": [
+      "Bonafide Certificate from AICTE Institution",
+      "Family Income Certificate (<= ₹8 Lakh)",
+      "Eligibility Supporting Certificate"
+    ],
+    "officialUrl": "https://scholarships.gov.in",
+    "rules": {
+      "eligibleCategories": [
+        "General",
+        "OBC",
+        "SC",
+        "ST",
+        "EWS",
+        "Minority"
+      ],
+      "eligibleCourses": [
+        "diploma",
+        "ug_engineering"
+      ],
+      "eligibleStates": [
+        "All India"
+      ],
+      "maxIncomeInr": 800000,
+      "minMarksPercent": 50
+    }
+  },
+  {
+    "id": "startup-india-seed-fund-2026",
+    "persona": "startup",
+    "name": "Startup India Seed Fund Scheme (SISFS)",
+    "shortName": "Startup India Seed Fund",
+    "provider": "DPIIT, Ministry of Commerce & Industry",
+    "portal": "Startup India Seed Fund Portal",
+    "annualBenefitInr": 2000000,
+    "benefitSummary": "Up to ₹20 Lakh grant for proof of concept/prototype validation and ₹50 Lakh investment via DPIIT-approved incubators",
+    "deadline": "Open Rolling (2026–27)",
+    "requiredDocuments": [
+      "DPIIT Startup Recognition Certificate",
+      "Pitch Deck & Prototype / PoC Summary",
+      "Founder Aadhaar & PAN Verification"
+    ],
+    "officialUrl": "https://seedfund.startupindia.gov.in",
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ],
+      "minAge": 18,
+      "requiresSector": true
+    }
+  },
+  {
+    "id": "nidhi-prayas-2026",
+    "persona": "startup",
+    "name": "DST NIDHI-PRAYAS Prototype Grant",
+    "shortName": "NIDHI-PRAYAS",
+    "provider": "Department of Science & Technology (DST)",
+    "portal": "DST NIDHI-PRAYAS Portal",
+    "annualBenefitInr": 1000000,
+    "benefitSummary": "Up to ₹10 Lakh prototype development grant for Indian engineers, innovators & hardware/software builders",
+    "deadline": "Rolling Incubator Cohorts",
+    "requiredDocuments": [
+      "Technical Innovation Proposal",
+      "Indian Citizenship / Aadhaar Proof",
+      "Incubator Endorsement"
+    ],
+    "officialUrl": "https://nidhi-prayas.org",
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ],
+      "minAge": 18,
+      "requiresSector": true
+    }
+  },
+  {
+    "id": "pmkvy-4-2026",
+    "persona": "startup",
+    "name": "Pradhan Mantri Kaushal Vikas Yojana 4.0 (Skill India)",
+    "shortName": "PMKVY 4.0 Skill India",
+    "provider": "Ministry of Skill Development & Entrepreneurship",
+    "portal": "Skill India Digital Portal",
+    "annualBenefitInr": 15000,
+    "benefitSummary": "Free NSQF-certified AI, Cloud, EV & Future-Skills training with ₹8,000 assessment & placement support",
+    "deadline": "Open Rolling",
+    "requiredDocuments": [
+      "Aadhaar Card & Bank Account",
+      "Skill India Digital Registration"
+    ],
+    "officialUrl": "https://www.skillindiadigital.gov.in",
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ],
+      "minAge": 15
+    }
+  },
+  {
+    "id": "pmegp-2026",
+    "persona": "startup",
+    "name": "Prime Minister's Employment Generation Programme (PMEGP)",
+    "shortName": "PMEGP Subsidy",
+    "provider": "KVIC / Ministry of MSME",
+    "portal": "PMEGP e-Portal",
+    "annualBenefitInr": 500000,
+    "benefitSummary": "15%–35% capital subsidy on new micro-enterprise, tech service or manufacturing projects up to ₹50 Lakh",
+    "deadline": "Open Rolling",
+    "requiredDocuments": [
+      "Project Report & Bank Loan Sanction",
+      "Aadhaar, PAN & Educational Qualification",
+      "EDP Training Certificate"
+    ],
+    "officialUrl": "https://www.kviconline.gov.in/pmegp",
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ],
+      "minAge": 18
+    }
+  },
+  {
+    "id": "pmjay-universal-2026",
+    "persona": "general",
+    "name": "Ayushman Bharat — Pradhan Mantri Jan Arogya Yojana (AB-PMJAY)",
+    "shortName": "Ayushman Bharat PM-JAY",
+    "provider": "National Health Authority (NHA)",
+    "portal": "Ayushman Bharat Beneficiary Portal",
+    "annualBenefitInr": 500000,
+    "benefitSummary": "₹5,00,000/family/year cashless secondary & tertiary hospitalization cover across 27,000+ empanelled hospitals",
+    "deadline": "Open Rolling",
+    "requiredDocuments": [
+      "Aadhaar Card & Ration Card / Family ID",
+      "e-KYC via Ayushman App or CSC"
+    ],
+    "officialUrl": "https://beneficiary.nha.gov.in",
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ],
+      "maxIncomeInr": 300000
+    }
+  }
+]

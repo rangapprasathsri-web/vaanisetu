@@ -1,0 +1,9 @@
+{
+  "name": "VaaniSetu — India Runs on Voice",
+  "short_name": "VaaniSetu",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF8F4",
+  "theme_color": "#FAF8F4",
+  "description": "Voice-first, multilingual, offline-first civic & inclusive education assistant for India."
+}

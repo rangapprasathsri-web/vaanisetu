@@ -1,0 +1,10 @@
+services:
+  vaanisetu:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vaanisetu-app
+    ports:
+      - "3000:80"
+    restart: unless-stopped
+

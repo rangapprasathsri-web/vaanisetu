@@ -1,0 +1,184 @@
+import { motion, type Variants } from 'framer-motion';
+import { AlertTriangle, Check, CheckCircle2, ExternalLink, HelpCircle, IndianRupee, X } from 'lucide-react';
+import { formatInr } from '../engine/eligibilityEngine';
+import { SchemeEvaluation } from '../types';
+
+interface ScholarshipResultsProps {
+  evaluations: SchemeEvaluation[];
+}
+
+const listVariants: Variants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: { staggerChildren: 0.05 }
+  }
+};
+
+const cardVariants: Variants = {
+  hidden: { opacity: 0, y: 12 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { type: 'spring' as const, stiffness: 320, damping: 26 }
+  }
+};
+
+export function ScholarshipResults({ evaluations }: ScholarshipResultsProps) {
+  if (evaluations.length === 0) return null;
+
+  const eligibleCount = evaluations.filter((e) => e.status === 'eligible').length;
+  const almostCount = evaluations.filter((e) => e.status === 'almost_eligible').length;
+
+  return (
+    <section aria-label="Zero-Hallucination Eligibility Audit" className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-bold tracking-tight text-[#141413]">
+          Deterministic Eligibility Audit
+        </h2>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="whitespace-nowrap rounded-full bg-[#157A54]/12 px-3 py-1 font-mono text-[11px] font-bold text-[#157A54]">
+            {eligibleCount} Eligible
+          </span>
+          {almostCount > 0 && (
+            <span className="whitespace-nowrap rounded-full bg-[#C87A14]/15 px-3 py-1 font-mono text-[11px] font-bold text-[#9A5B0B]">
+              {almostCount} Almost Eligible
+            </span>
+          )}
+        </div>
+      </div>
+
+      <motion.div
+        key={evaluations.map((e) => `${e.scheme.id}:${e.status}:${e.passedCount}`).join('|')}
+        variants={listVariants}
+        initial="hidden"
+        animate="visible"
+        className="space-y-3.5"
+      >
+        {evaluations.map((evaluation) => {
+          const { scheme, status, ruleChecks, almostEligibleReason } = evaluation;
+          const isEligible = status === 'eligible';
+          const isAlmost = status === 'almost_eligible';
+          const isIneligible = status === 'ineligible';
+
+          return (
+            <motion.article
+              key={scheme.id}
+              variants={cardVariants}
+              className={`rounded-2xl border bg-white p-6 transition-colors ${
+                isEligible
+                  ? 'border-[#157A54]/40'
+                  : isAlmost
+                    ? 'border-[#C87A14]/55'
+                    : isIneligible
+                      ? 'border-[#E5E0D5] opacity-70'
+                      : 'border-[#E5E0D5]'
+              }`}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold ${
+                        isEligible
+                          ? 'bg-[#157A54] text-white'
+                          : isAlmost
+                            ? 'bg-[#C87A14] text-white'
+                            : isIneligible
+                              ? 'bg-[#E5E0D5] text-[#57534E]'
+                              : 'border border-[#E5E0D5] bg-[#FAF8F4] text-[#141413]'
+                      }`}
+                    >
+                      {isEligible ? (
+                        <CheckCircle2 className="h-3 w-3" />
+                      ) : isAlmost ? (
+                        <AlertTriangle className="h-3 w-3" />
+                      ) : (
+                        <HelpCircle className="h-3 w-3" />
+                      )}
+                      {isEligible
+                        ? 'Eligible'
+                        : isAlmost
+                          ? 'Almost Eligible · Missing 1 Rule'
+                          : isIneligible
+                            ? 'Ineligible'
+                            : 'Pending Fields'}
+                    </span>
+
+                    <span className="font-mono text-[11px] text-[#57534E]">
+                      {scheme.provider}
+                    </span>
+                  </div>
+
+                  <h3 className="text-base font-bold leading-snug text-[#141413]">
+                    {scheme.name}
+                  </h3>
+                </div>
+
+                <div className="shrink-0 whitespace-nowrap text-right">
+                  <div className="flex items-center justify-end font-mono text-sm font-bold text-[#157A54]">
+                    <IndianRupee className="h-3.5 w-3.5" />
+                    {formatInr(scheme.annualBenefitInr).replace('₹', '')}
+                  </div>
+                  <div className="font-mono text-[10px] uppercase text-[#57534E]">benefit</div>
+                </div>
+              </div>
+
+              <p className="mt-2 text-xs leading-relaxed text-[#57534E]">
+                {scheme.benefitSummary}
+              </p>
+
+              {almostEligibleReason && (
+                <div className="mt-3 rounded-xl bg-[#C87A14]/10 px-3 py-2 text-xs font-medium text-[#7A4707]">
+                  {almostEligibleReason}
+                </div>
+              )}
+
+              {/* Crisp Green / Red Deterministic Rule-Check Pills */}
+              <div className="mt-4 flex flex-wrap gap-1.5 border-t border-[#E5E0D5] pt-3">
+                {ruleChecks.map((rule) => (
+                  <span key={rule.id}
+                    title={rule.detail}
+                    className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 font-mono text-[10.5px] font-semibold ${
+                      rule.passed === true
+                        ? 'border-[#157A54]/30 bg-[#157A54]/10 text-[#157A54]'
+                        : rule.passed === false
+                          ? 'border-[#E85D2A]/40 bg-[#E85D2A]/10 text-[#B43D13]'
+                          : 'border-[#E5E0D5] bg-[#FAF8F4] text-[#57534E]'
+                    }`}
+                  >
+                    <span>{rule.label}</span>
+                    {rule.passed === true ? (
+                      <Check className="h-3 w-3" />
+                    ) : rule.passed === false ? (
+                      <X className="h-3 w-3" />
+                    ) : (
+                      <span>?</span>
+                    )}
+                  </span>
+                ))}
+              </div>
+
+              {/* Related Links Row */}
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#E5E0D5] pt-2.5 text-xs">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#57534E]">
+                  Related Links:
+                </span>
+                <a
+                  href={scheme.officialUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-medium text-[#E85D2A] underline-offset-4 hover:underline"
+                >
+                  <span>{scheme.portal}</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
+            </motion.article>
+          );
+        })}
+      </motion.div>
+    </section>
+  );
+}
