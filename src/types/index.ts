@@ -2,7 +2,18 @@ export type CitizenPersona = 'farmer' | 'student' | 'artisan' | 'counselor';
 
 export type ScreeningCategory = 'farmer' | 'student' | 'artisan' | 'startup' | 'general';
 
-export type LanguageCode = 'en' | 'ta' | 'hi';
+export type LanguageCode =
+  | 'en'
+  | 'hi'
+  | 'ta'
+  | 'te'
+  | 'ml'
+  | 'kn'
+  | 'mr'
+  | 'bn'
+  | 'gu'
+  | 'pa'
+  | 'ur';
 
 export type CourseLevel =
   | 'school_9_10'

@@ -17,11 +17,16 @@ export interface LocalePack {
   };
 }
 
-export const LOCALE_PACKS: Record<LanguageCode, LocalePack> = {
+export const LOCALE_PACKS: Record<'en' | 'ta' | 'hi', LocalePack> = {
   en,
   ta,
   hi
 };
+
+/** Returns the locale pack for the detected language, falling back cleanly to English. */
+export function getLocalePack(lang: LanguageCode): LocalePack {
+  return (LOCALE_PACKS as Partial<Record<LanguageCode, LocalePack>>)[lang] ?? en;
+}
 
 export const SUPPORTED_LANGUAGES: Array<{
   code: LanguageCode;

@@ -38,3 +38,10 @@ VaaniSetu unifies 4 citizen workflows in a single schema-driven (`src/schemas/pe
   - **Interactive Offline Edge Mode**: IndexedDB persistence (`src/services/db.ts`) with quota-safe error handling plus a one-click **Test Offline Mode** header toggle.
 - **Swappable Voice Provider (`src/services/voiceProvider.ts`)**: Isolates Web Speech API (`SpeechRecognition` / `speechSynthesis`) behind a clean `VoiceProvider` interface with adapter hooks for server-proxied Sarvam AI (Saaras/Bulbul) or local ONNX speech models, exposing **zero `VITE_*` secret keys**.
 - **Production Nginx & Docker Hardening**: Multi-stage `node:22-alpine` → `nginx:alpine` with `HEALTHCHECK`, SPA fallback, gzip compression, `no-cache` on `index.html`, 1-year immutable `/assets/*` caching, and `X-Frame-Options`, `X-Content-Type-Options`, and `Referrer-Policy` headers.
+
+## Optional: 22-Language Indian ASR via Google Colab (IndicConformer)
+
+1. Open [`colab/indic_asr_server.ipynb`](colab/indic_asr_server.ipynb) in Google Colab and switch runtime to **T4 GPU**.
+2. Accept the Hugging Face license for `ai4bharat/indic-conformer-600m-multilingual` and add your **`HF_TOKEN`** in Colab Secrets.
+3. Run all 4 cells — Cell 4 prints a public `https://....trycloudflare.com` HTTPS URL.
+4. Set `LOCAL_ASR_URL` in your Vercel project environment variables to that URL (`api/transcribe.ts` automatically forwards audio to `${LOCAL_ASR_URL}/transcribe` with a 15s timeout and falls back to Groq Whisper or browser Web Speech API if unreachable).

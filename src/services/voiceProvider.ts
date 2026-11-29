@@ -10,29 +10,32 @@ export interface VoiceListenCallbacks {
 }
 
 export function detectTranscriptLanguage(text: string): string {
-  const hasTamil = /[\u0B80-\u0BFF]/.test(text);
-  const hasDevanagari = /[\u0900-\u097F]/.test(text);
-  const hasLatinWords = /[a-zA-Z]{2,}/.test(text);
-
-  if (hasTamil) {
-    return hasLatinWords ? 'Tamil + EN' : 'Tamil';
-  }
-  if (hasDevanagari) {
-    return hasLatinWords ? 'Hindi + EN' : 'Hindi';
+  if (/[\u0B80-\u0BFF]/.test(text)) return 'ta';
+  if (/[\u0C00-\u0C7F]/.test(text)) return 'te';
+  if (/[\u0D00-\u0D7F]/.test(text)) return 'ml';
+  if (/[\u0C80-\u0CFF]/.test(text)) return 'kn';
+  if (/[\u0980-\u09FF]/.test(text)) return 'bn';
+  if (/[\u0A80-\u0AFF]/.test(text)) return 'gu';
+  if (/[\u0A00-\u0A7F]/.test(text)) return 'pa';
+  if (/[\u0600-\u06FF]/.test(text)) return 'ur';
+  if (/[\u0900-\u097F]/.test(text)) {
+    // Distinguish Marathi-specific words from Hindi in Devanagari
+    if (/\b(?:आहे|माझे|नाव|शेती|उत्पन्न|लाख|रुपये)\b/.test(text)) return 'mr';
+    return 'hi';
   }
   if (
-    /\b(?:venum|enakku|padikkiren|mudichan|irukku|illa|yaarum|nilam|latcham|ponnu|paiyan)\b/i.test(
+    /\b(?:venum|enakku|padikkiren|mudichan|irukku|illa|yaarum|nilam|latcham|ponnu|paiyan|aama|aamam)\b/i.test(
       text
     )
   ) {
-    return 'Tanglish';
+    return 'ta';
   }
   if (
-    /\b(?:chahiye|mera|meri|khet|yojana|karta|hoon|hai|naam|kaam|kitna)\b/i.test(text)
+    /\b(?:chahiye|mera|meri|khet|yojana|karta|hoon|hai|naam|kaam|kitna|haan|sahi)\b/i.test(text)
   ) {
-    return 'Hinglish';
+    return 'hi';
   }
-  return 'English';
+  return 'en';
 }
 
 export interface VoiceSpeakHooks {
@@ -458,13 +461,17 @@ export class CloudTurboVoiceProvider implements VoiceProvider {
               return;
             }
 
-            const data = (await res.json()) as { text?: string; detectedLanguage?: string };
+            const data = (await res.json()) as {
+              text?: string;
+              language?: string;
+              detectedLanguage?: string;
+            };
             const text = (data.text || '').trim();
             if (text) {
               callbacks.onFinal(
                 text,
                 0.96,
-                data.detectedLanguage || detectTranscriptLanguage(text)
+                data.language || data.detectedLanguage || detectTranscriptLanguage(text)
               );
             } else {
               callbacks.onError('No speech detected — please try again.');

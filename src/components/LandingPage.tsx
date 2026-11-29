@@ -10,12 +10,7 @@ import {
   Sparkles,
   WifiOff
 } from 'lucide-react';
-import { SUPPORTED_LANGUAGES } from '../locales';
-import { LanguageCode } from '../types';
-
 interface LandingPageProps {
-  language: LanguageCode;
-  onLanguageChange: (lang: LanguageCode) => void;
   onGetStarted: () => void;
   onTryDemo: () => void;
 }
@@ -104,8 +99,6 @@ const PIPELINE_STEPS = [
 const GOOGLE_DOTS = ['#4285F4', '#EA4335', '#FBBC04', '#34A853'];
 
 export function LandingPage({
-  language,
-  onLanguageChange,
   onGetStarted,
   onTryDemo
 }: LandingPageProps) {
@@ -181,39 +174,8 @@ export function LandingPage({
             </button>
           </nav>
 
-          {/* Right: Language Pill + Sign in + Get Started */}
+          {/* Right: Sign in + Get Started */}
           <div className="flex items-center gap-2 sm:gap-3">
-            <div
-              role="group"
-              aria-label="Language selection"
-              className="inline-flex items-center rounded-full border border-[#141413]/10 bg-white/80 p-0.5 backdrop-blur-md"
-            >
-              {SUPPORTED_LANGUAGES.map((lang) => {
-                const active = lang.code === language;
-                const labelText = lang.code === 'en' ? 'EN' : lang.nativeLabel;
-                return (
-                  <button
-                    key={lang.code}
-                    type="button"
-                    onClick={() => onLanguageChange(lang.code)}
-                    aria-pressed={active}
-                    className={`relative whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                      active ? 'text-[#FAF8F4]' : 'text-[#57534E] hover:text-[#141413]'
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="landingLangPill"
-                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                        className="absolute inset-0 rounded-full bg-[#141413]"
-                      />
-                    )}
-                    <span className="relative z-10">{labelText}</span>
-                  </button>
-                );
-              })}
-            </div>
-
             <button
               type="button"
               onClick={onGetStarted}

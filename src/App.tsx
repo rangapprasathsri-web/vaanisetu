@@ -3,7 +3,6 @@ import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
   ArrowRight,
   Mic,
-  Pencil,
   RotateCcw,
   Volume2,
   VolumeX
@@ -12,14 +11,13 @@ import { AcousticWaveCanvas } from './components/AcousticWaveCanvas';
 import { Header, LocalAuthUser } from './components/Header';
 import { LandingPage } from './components/LandingPage';
 import { LiquidVoiceOrb } from './components/LiquidVoiceOrb';
-import { LiveProfileForm } from './components/LiveProfileForm';
 import { LoginPage } from './components/LoginPage';
 import { ScholarshipResults } from './components/ScholarshipResults';
 import { VerificationExportCard } from './components/VerificationExportCard';
 import { evaluateSchemes, hasMinimumProfileSignal } from './engine/eligibilityEngine';
 import { extractSlotsFromUtterance } from './engine/slotExtractor';
 import {
-  LOCALE_PACKS,
+  getLocalePack,
   NOISY_INPUT_SAMPLES,
   UNIVERSAL_QUICK_SAMPLES,
   UniversalSampleChip
@@ -46,7 +44,10 @@ import {
   stopSpeaking
 } from './utils/speakText';
 import {
-  CitizenProfile,
+  buildNextFollowUpQuestion,
+  isAffirmativeReply
+} from './utils/followUpQuestions';
+import {
   LanguageCode,
   ScreeningCategory,
   SlotKey,
@@ -105,67 +106,6 @@ const MARGIN_VOICE_CHIPS = [
   }
 ] as const;
 
-const PENDING_FIELD_LABELS: Record<string, { en: string; ta: string; hi: string }> = {
-  state: { en: 'state', ta: 'மாநிலம்', hi: 'राज्य' },
-  income: { en: 'annual family income', ta: 'குடும்ப ஆண்டு வருமானம்', hi: 'वार्षिक पारिवारिक आय' },
-  marks: { en: 'exam marks percentage', ta: 'மதிப்பெண் சதவீதம்', hi: 'परीक्षा प्रतिशत' },
-  category: { en: 'social category', ta: 'சமூகப் பிரிவு', hi: 'सामाजिक श्रेणी' },
-  gender: { en: 'gender', ta: 'பாலினம்', hi: 'लिंग' },
-  landholding: { en: 'landholding in acres', ta: 'நில அளவு', hi: 'भूमि क्षेत्रफल' },
-  crop: { en: 'crop type', ta: 'பயிர் வகை', hi: 'फसल का प्रकार' },
-  trade: { en: 'trade or business type', ta: 'தொழில் வகை', hi: 'व्यवसाय का प्रकार' },
-  age: { en: 'age', ta: 'வயது', hi: 'आयु' },
-  govt_school: {
-    en: 'government school background',
-    ta: 'அரசுப் பள்ளி விவரம்',
-    hi: 'सरकारी स्कूल की जानकारी'
-  },
-  first_gen: {
-    en: 'first-generation graduate status',
-    ta: 'முதல் தலைமுறை பட்டதாரி விவரம்',
-    hi: 'पहली पीढ़ी के स्नातक की स्थिति'
-  }
-};
-
-const FIELD_PRIORITY = ['state', 'income', 'marks', 'category', 'gender'];
-
-/** Build a concise multilingual follow-up question for the top 1-2 missing fields of partially eligible schemes. */
-function buildPendingFollowUp(
-  evaluations: ReturnType<typeof evaluateSchemes>,
-  lang: 'en' | 'ta' | 'hi'
-): string | null {
-  const potential = evaluations.filter((e) => e.status === 'potential');
-  if (potential.length === 0) return null;
-
-  const missingIds = new Set<string>();
-  for (const ev of potential.slice(0, 4)) {
-    for (const check of ev.ruleChecks) {
-      if (check.passed === null && PENDING_FIELD_LABELS[check.id]) {
-        missingIds.add(check.id);
-      }
-    }
-  }
-  if (missingIds.size === 0) return null;
-
-  const ordered = [...missingIds].sort((a, b) => {
-    const ia = FIELD_PRIORITY.indexOf(a);
-    const ib = FIELD_PRIORITY.indexOf(b);
-    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-  });
-  const topFields = ordered.slice(0, 2).map((id) => PENDING_FIELD_LABELS[id][lang]);
-
-  if (lang === 'ta') {
-    const joined = topFields.length === 2 ? `${topFields[0]} மற்றும் ${topFields[1]}` : topFields[0];
-    return `பொருந்தும் ${potential.length} திட்டங்களை உறுதிப்படுத்த, உங்கள் ${joined} விவரங்களைக் கூறவும்.`;
-  }
-  if (lang === 'hi') {
-    const joined = topFields.length === 2 ? `${topFields[0]} और ${topFields[1]}` : topFields[0];
-    return `मिलान करने वाली ${potential.length} योजनाओं की पुष्टि के लिए, कृपया अपनी ${joined} बताएं।`;
-  }
-  const joined = topFields.length === 2 ? `${topFields[0]} and ${topFields[1]}` : topFields[0];
-  return `Found ${potential.length} matching scheme${potential.length > 1 ? 's' : ''}. Please share your ${joined} to confirm eligibility.`;
-}
-
 function loadSavedAuthUser(): LocalAuthUser | null {
   try {
     const raw = localStorage.getItem(AUTH_STORAGE_KEY);
@@ -203,20 +143,18 @@ export function App() {
   const [cloudTurboAvailable, setCloudTurboAvailable] = useState(false);
   const [interimText, setInterimText] = useState('');
   const [micError, setMicError] = useState<string | null>(null);
-  const [recentlyUpdatedSlots, setRecentlyUpdatedSlots] = useState<SlotKey[]>([]);
   const [customInput, setCustomInput] = useState('');
-  const [showEditDrawer, setShowEditDrawer] = useState(false);
   const [followUpQuestion, setFollowUpQuestion] = useState<string | null>(null);
   const [followUpLang, setFollowUpLang] = useState<LanguageCode>('en');
+  const [pendingLowConfSlot, setPendingLowConfSlot] = useState<SlotKey | null>(null);
   const [authUser, setAuthUser] = useState<LocalAuthUser | null>(() => loadSavedAuthUser());
   const [view, setView] = useState<'landing' | 'login' | 'dashboard'>(() =>
     loadSavedAuthUser() ? 'dashboard' : 'landing'
   );
 
   const abortMicRef = useRef<(() => void) | null>(null);
-  const pulseTimerRef = useRef<number | null>(null);
 
-  const locale = LOCALE_PACKS[session.language];
+  const locale = getLocalePack(session.language);
   const activeCategory: ScreeningCategory = session.counselorCategory || 'general';
   const isEffectiveOnline = isBrowserOnline && !session.simulatedOffline;
   const useCloudPrimary =
@@ -284,17 +222,6 @@ export function App() {
     Boolean(session.profile.tradeType) ||
     Boolean(session.profile.sector);
 
-  const triggerSlotPulse = useCallback((slots: SlotKey[]) => {
-    if (slots.length === 0) return;
-    setRecentlyUpdatedSlots(slots);
-    if (pulseTimerRef.current) {
-      window.clearTimeout(pulseTimerRef.current);
-    }
-    pulseTimerRef.current = window.setTimeout(() => {
-      setRecentlyUpdatedSlots([]);
-    }, 1400);
-  }, []);
-
   const speakAndUpdateState = useCallback(
     (text: string, langCode: LanguageCode, enabled: boolean) => {
       if (!enabled) {
@@ -322,28 +249,88 @@ export function App() {
       setInterimText('');
 
       setSession((prev) => {
-        const activeLocale = LOCALE_PACKS[prev.language];
+        const activeLocale = getLocalePack(prev.language);
+        const spokenLangCode = mapDetectedLangToCode(resolvedLang, prev.language);
+
+        const unconfirmedSlots = (Object.keys(prev.slotConfidence) as SlotKey[]).filter(
+          (slot) => {
+            const conf = prev.slotConfidence[slot];
+            return typeof conf === 'number' && conf < 80 && !prev.confirmedLowConfSlots.includes(slot);
+          }
+        );
+
+        // If user replies affirmatively ("Yes", "Aamam", "Haan", etc.) to a low-confidence confirmation prompt,
+        // confirm the pending low-confidence slot(s) and immediately advance to the next question or final list.
+        if (unconfirmedSlots.length > 0 && isAffirmativeReply(text)) {
+          const updatedConfidence = { ...prev.slotConfidence };
+          unconfirmedSlots.forEach((slot) => {
+            updatedConfidence[slot] = 100;
+          });
+          const nextConfirmedLowConf = [
+            ...new Set([...prev.confirmedLowConfSlots, ...unconfirmedSlots])
+          ];
+          const nextEvals = evaluateSchemes(prev.profile, prev.counselorCategory || 'general');
+          const eligibleCount = nextEvals.filter((e) => e.status === 'eligible').length;
+          const nextFollowUpObj = buildNextFollowUpQuestion({
+            profile: prev.profile,
+            slotConfidence: updatedConfidence,
+            confirmedLowConfSlots: nextConfirmedLowConf,
+            evaluations: nextEvals,
+            lang: spokenLangCode
+          });
+
+          const replyText =
+            nextFollowUpObj?.question ||
+            (eligibleCount > 0
+              ? `Found ${eligibleCount} eligible scheme${eligibleCount > 1 ? 's' : ''} under ${CATEGORY_LABELS[prev.counselorCategory || 'general']}.`
+              : activeLocale.prompts.askConfirm);
+
+          setPendingLowConfSlot(nextFollowUpObj?.pendingLowConfSlot ?? null);
+          setFollowUpQuestion(nextFollowUpObj?.question ?? null);
+          setFollowUpLang(spokenLangCode);
+          speakAndUpdateState(replyText, spokenLangCode, prev.ttsEnabled);
+
+          const userEntry: TranscriptEntry = {
+            id: `u-${Date.now()}`,
+            speaker: 'user',
+            text,
+            timestamp: Date.now(),
+            langTag: resolvedLang,
+            extractedSlots: [],
+            confidence: confPercent
+          };
+
+          return {
+            ...prev,
+            language: spokenLangCode,
+            slotConfidence: updatedConfidence,
+            confirmedLowConfSlots: nextConfirmedLowConf,
+            transcript: [...prev.transcript, userEntry]
+          };
+        }
+
         const result = extractSlotsFromUtterance(text, prev.profile);
 
         const nextCategory: ScreeningCategory =
           result.detectedCategory ?? prev.counselorCategory ?? 'general';
 
-          if (result.isResetCommand) {
-            stopSpeaking();
-            setFollowUpQuestion(null);
-            setVoiceState('idle');
-            return {
-              ...prev,
-              counselorCategory: 'student',
-              profile: { ...EMPTY_PROFILE },
-              slotConfidence: {},
-              confirmedLowConfSlots: [],
-              isConfirmed: false,
-              transcript: []
-            };
-          }
-
-        triggerSlotPulse(result.extractedSlots);
+        if (result.isResetCommand) {
+          stopSpeaking();
+          setPendingLowConfSlot(null);
+          setFollowUpQuestion(null);
+          setFollowUpLang('en');
+          setVoiceState('idle');
+          return {
+            ...prev,
+            language: 'en',
+            counselorCategory: 'student',
+            profile: { ...EMPTY_PROFILE },
+            slotConfidence: {},
+            confirmedLowConfSlots: [],
+            isConfirmed: false,
+            transcript: []
+          };
+        }
 
         const updatedConfidence = { ...prev.slotConfidence };
         result.extractedSlots.forEach((slot) => {
@@ -353,43 +340,51 @@ export function App() {
         const nextConfirmedLowConf = prev.confirmedLowConfSlots.filter(
           (slot) => !result.extractedSlots.includes(slot)
         );
+        if (confPercent >= 80) {
+          result.extractedSlots.forEach((slot) => {
+            if (!nextConfirmedLowConf.includes(slot)) {
+              nextConfirmedLowConf.push(slot);
+            }
+          });
+        }
 
-        const hasUnconfirmedLowConf =
-          confPercent < 80 && result.extractedSlots.length > 0;
+        const hasRemainingLowConf = (Object.keys(updatedConfidence) as SlotKey[]).some((slot) => {
+          const conf = updatedConfidence[slot];
+          return typeof conf === 'number' && conf < 80 && !nextConfirmedLowConf.includes(slot);
+        });
 
         const nextConfirmed =
-          result.isConfirmCommand && !hasUnconfirmedLowConf
+          result.isConfirmCommand && !hasRemainingLowConf
             ? true
             : result.extractedSlots.length > 0
               ? false
               : prev.isConfirmed;
 
-          const spokenLangCode = mapDetectedLangToCode(resolvedLang, prev.language);
         const nextEvals = evaluateSchemes(result.updatedProfile, nextCategory);
         const eligibleCount = nextEvals.filter((e) => e.status === 'eligible').length;
         const almostMatch = nextEvals.find((e) => e.status === 'almost_eligible');
-        const pendingFollowUp = buildPendingFollowUp(nextEvals, spokenLangCode);
+        const nextFollowUpObj = buildNextFollowUpQuestion({
+          profile: result.updatedProfile,
+          slotConfidence: updatedConfidence,
+          confirmedLowConfSlots: nextConfirmedLowConf,
+          evaluations: nextEvals,
+          lang: spokenLangCode
+        });
 
-        let replyText =
-          eligibleCount > 0
+        let nextFollowUp: string | null = nextFollowUpObj?.question ?? null;
+        if (!nextFollowUp && eligibleCount === 0 && almostMatch?.almostEligibleReason) {
+          nextFollowUp = `${almostMatch.almostEligibleReason}.`;
+        }
+
+        const replyText =
+          nextFollowUp ||
+          (eligibleCount > 0
             ? `Found ${eligibleCount} eligible scheme${eligibleCount > 1 ? 's' : ''} under ${CATEGORY_LABELS[nextCategory]}.`
-            : pendingFollowUp || activeLocale.prompts.askConfirm;
-          let nextFollowUp: string | null =
-            eligibleCount === 0 ? pendingFollowUp || activeLocale.prompts.askConfirm : null;
+            : activeLocale.prompts.askConfirm);
 
-          if (hasUnconfirmedLowConf) {
-            replyText = `Low audio clarity (${confPercent}% confidence). Please confirm highlighted fields.`;
-            nextFollowUp = replyText;
-          } else if (eligibleCount === 0 && pendingFollowUp) {
-            replyText = pendingFollowUp;
-            nextFollowUp = pendingFollowUp;
-          } else if (almostMatch?.almostEligibleReason) {
-            replyText = `${almostMatch.almostEligibleReason}.`;
-            nextFollowUp = replyText;
-          }
-
-          setFollowUpQuestion(nextFollowUp);
-          setFollowUpLang(spokenLangCode);
+        setPendingLowConfSlot(nextFollowUpObj?.pendingLowConfSlot ?? null);
+        setFollowUpQuestion(nextFollowUp);
+        setFollowUpLang(spokenLangCode);
 
         const userEntry: TranscriptEntry = {
           id: `u-${Date.now()}`,
@@ -401,10 +396,11 @@ export function App() {
           confidence: confPercent
         };
 
-          speakAndUpdateState(replyText, spokenLangCode, prev.ttsEnabled);
+        speakAndUpdateState(replyText, spokenLangCode, prev.ttsEnabled);
 
         return {
           ...prev,
+          language: spokenLangCode,
           counselorCategory: nextCategory,
           profile: result.updatedProfile,
           slotConfidence: updatedConfidence,
@@ -414,7 +410,7 @@ export function App() {
         };
       });
     },
-    [speakAndUpdateState, triggerSlotPulse]
+    [speakAndUpdateState]
   );
 
   const startCapture = useCallback(() => {
@@ -477,36 +473,6 @@ export function App() {
     processUtterance(noisy.text, 'Noisy ASR', noisy.confidence);
   }, [activeCategory, processUtterance]);
 
-  const handleUpdateField = useCallback(
-    <K extends keyof CitizenProfile>(field: K, value: CitizenProfile[K]) => {
-      setSession((prev) => ({
-        ...prev,
-        isConfirmed: false,
-        slotConfidence: {
-          ...prev.slotConfidence,
-          [field]: 100
-        },
-        confirmedLowConfSlots: [...new Set([...prev.confirmedLowConfSlots, field as SlotKey])],
-        profile: {
-          ...prev.profile,
-          [field]: value
-        }
-      }));
-    },
-    []
-  );
-
-  const handleConfirmLowConfSlot = useCallback((slot: SlotKey) => {
-    setSession((prev) => ({
-      ...prev,
-      slotConfidence: {
-        ...prev.slotConfidence,
-        [slot]: 100
-      },
-      confirmedLowConfSlots: [...new Set([...prev.confirmedLowConfSlots, slot])]
-    }));
-  }, []);
-
   const handleStartOver = useCallback(() => {
     stopSpeaking();
     abortMicRef.current?.();
@@ -514,10 +480,12 @@ export function App() {
     setVoiceState('idle');
     setInterimText('');
     setMicError(null);
-    setShowEditDrawer(false);
+    setPendingLowConfSlot(null);
     setFollowUpQuestion(null);
+    setFollowUpLang('en');
     setSession((prev) => ({
       ...prev,
+      language: 'en',
       counselorCategory: 'student',
       profile: {
         ...EMPTY_PROFILE,
@@ -561,7 +529,7 @@ export function App() {
 
   const handleConfirm = useCallback(() => {
     setSession((prev) => {
-      const activeLocale = LOCALE_PACKS[prev.language];
+      const activeLocale = getLocalePack(prev.language);
       speakAndUpdateState(
         activeLocale.prompts.confirmed,
         prev.language,
@@ -607,10 +575,6 @@ export function App() {
           <AnimatePresence mode="wait">
             {view === 'landing' ? (
               <LandingPage
-                language={session.language}
-                onLanguageChange={(lang: LanguageCode) =>
-                  setSession((prev) => ({ ...prev, language: lang }))
-                }
                 onGetStarted={() => {
                   stopSpeaking();
                   setView('login');
@@ -635,10 +599,6 @@ export function App() {
                 transition={{ duration: 0.22 }}
               >
                 <Header
-                  language={session.language}
-                  onLanguageChange={(lang: LanguageCode) =>
-                    setSession((prev) => ({ ...prev, language: lang }))
-                  }
                   isEffectiveOnline={isEffectiveOnline}
                   simulatedOffline={session.simulatedOffline}
                   onToggleSimulatedOffline={() =>
@@ -810,13 +770,6 @@ export function App() {
                           </span>
 
                           <div className="flex flex-wrap items-center gap-2">
-                            {latestUserEntry?.langTag && (
-                              <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#157A54]/25 bg-[#157A54]/8 px-2.5 py-1 font-mono text-[10.5px] font-semibold text-[#157A54]">
-                                <span className="h-1.5 w-1.5 rounded-full bg-[#157A54]" />
-                                Detected: {latestUserEntry.langTag}
-                              </span>
-                            )}
-
                             <button
                               type="button"
                               onClick={startCapture}
@@ -827,15 +780,6 @@ export function App() {
                             >
                               <Mic className="h-3.5 w-3.5" />
                               <span>{isListening ? 'Done Speaking' : 'Speak more'}</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => setShowEditDrawer((v) => !v)}
-                              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E5E0D5] bg-[#FAF8F4] px-3 py-1.5 font-mono text-[11px] font-semibold text-[#141413] transition hover:border-[#141413]"
-                            >
-                              <Pencil className="h-3 w-3" />
-                              <span>{showEditDrawer ? 'Done editing' : 'Edit details'}</span>
                             </button>
 
                             <button
@@ -881,82 +825,71 @@ export function App() {
                         </form>
                       </section>
 
-                      {/* Extracted Profile Strip (Only extracted fields, zero empty pills) */}
-                      <LiveProfileForm
-                        activeCategory={activeCategory}
-                        profile={session.profile}
-                        recentlyUpdatedSlots={recentlyUpdatedSlots}
-                        slotConfidence={session.slotConfidence}
-                        confirmedLowConfSlots={session.confirmedLowConfSlots}
-                        showEditDrawer={showEditDrawer}
-                        onUpdateField={handleUpdateField}
-                        onConfirmLowConfSlot={handleConfirmLowConfSlot}
-                      />
-
-              {/* Auto-Spoken Follow-Up Assistant Strip */}
+              {/* Clean Voice-First Spoken Question Card */}
               {followUpQuestion && (
                 <section
-                  aria-label="Follow-up Voice Assistant"
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E85D2A]/30 bg-[#E85D2A]/8 px-5 py-4"
+                  aria-label="Spoken Question"
+                  data-pending-slot={pendingLowConfSlot || undefined}
+                  className="rounded-3xl border border-[#E85D2A]/35 bg-white p-6 shadow-sm"
                 >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center gap-2 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#E85D2A]">
-                      {voiceState === 'speaking' ? (
-                        <>
-                          <span className="h-2 w-2 animate-ping rounded-full bg-[#E85D2A]" />
-                          <span>Speaking...</span>
-                        </>
-                      ) : (
-                        <>
-                          <span className="h-2 w-2 rounded-full bg-[#E85D2A]" />
-                          <span>Follow-Up Question</span>
-                        </>
-                      )}
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-[#E85D2A]">
+                        {voiceState === 'speaking' ? (
+                          <>
+                            <span className="h-2.5 w-2.5 animate-ping rounded-full bg-[#E85D2A]" />
+                            <span>Speaking Question...</span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="h-2.5 w-2.5 rounded-full bg-[#E85D2A]" />
+                            <span>Voice Assistant Question</span>
+                          </>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          stopSpeaking();
+                          setVoiceState((curr) => (curr === 'speaking' ? 'idle' : curr));
+                          setSession((prev) => ({ ...prev, ttsEnabled: !prev.ttsEnabled }));
+                        }}
+                        aria-pressed={!session.ttsEnabled}
+                        title={session.ttsEnabled ? 'Mute voice' : 'Unmute voice'}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#141413]/15 bg-[#FAF8F4] text-[#57534E] transition hover:border-[#141413] hover:text-[#141413]"
+                      >
+                        {session.ttsEnabled ? (
+                          <Volume2 className="h-4 w-4 text-[#157A54]" />
+                        ) : (
+                          <VolumeX className="h-4 w-4 text-[#9A3311]" />
+                        )}
+                      </button>
                     </div>
-                    <p className="text-sm font-medium text-[#141413]">{followUpQuestion}</p>
-                  </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => speakAndUpdateState(followUpQuestion, followUpLang, true)}
-                      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#141413]/15 bg-white px-3 py-1.5 font-mono text-[11px] font-semibold text-[#141413] transition hover:border-[#141413]"
-                    >
-                      <Volume2 className="h-3.5 w-3.5 text-[#E85D2A]" />
-                      <span>Replay</span>
-                    </button>
+                    <p className="font-serif text-xl leading-snug text-[#141413] sm:text-2xl">
+                      {followUpQuestion}
+                    </p>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        stopSpeaking();
-                        setVoiceState((curr) => (curr === 'speaking' ? 'idle' : curr));
-                        setSession((prev) => ({ ...prev, ttsEnabled: !prev.ttsEnabled }));
-                      }}
-                      aria-pressed={!session.ttsEnabled}
-                      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#141413]/15 bg-white px-3 py-1.5 font-mono text-[11px] font-semibold text-[#57534E] transition hover:border-[#141413] hover:text-[#141413]"
-                    >
-                      {session.ttsEnabled ? (
-                        <>
-                          <VolumeX className="h-3.5 w-3.5" />
-                          <span>Mute</span>
-                        </>
-                      ) : (
-                        <>
-                          <Volume2 className="h-3.5 w-3.5" />
-                          <span>Unmute</span>
-                        </>
-                      )}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={startCapture}
+                        className="inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full bg-[#E85D2A] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#d24f20]"
+                      >
+                        <Mic className="h-4 w-4" />
+                        <span>{isListening ? 'Done Speaking' : 'Reply by Voice'}</span>
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={startCapture}
-                      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#E85D2A] px-4 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#d24f20]"
-                    >
-                      <Mic className="h-3.5 w-3.5" />
-                      <span>{isListening ? 'Done Speaking' : 'Reply by Voice'}</span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => speakAndUpdateState(followUpQuestion, followUpLang, true)}
+                        className="inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full border border-[#141413]/20 bg-[#FAF8F4] px-5 py-2.5 text-sm font-bold text-[#141413] transition hover:border-[#141413] hover:bg-white"
+                      >
+                        <Volume2 className="h-4 w-4 text-[#E85D2A]" />
+                        <span>Replay</span>
+                      </button>
+                    </div>
                   </div>
                 </section>
               )}

@@ -2,20 +2,53 @@ import { LanguageCode } from '../types';
 
 const BCP47_MAP: Record<LanguageCode, string> = {
   en: 'en-IN',
+  hi: 'hi-IN',
   ta: 'ta-IN',
-  hi: 'hi-IN'
+  te: 'te-IN',
+  ml: 'ml-IN',
+  kn: 'kn-IN',
+  mr: 'mr-IN',
+  bn: 'bn-IN',
+  gu: 'gu-IN',
+  pa: 'pa-IN',
+  ur: 'ur-IN'
 };
+
+let activeAudio: HTMLAudioElement | null = null;
+let activePlaybackId = 0;
 
 export function mapDetectedLangToCode(detected?: string, fallback: LanguageCode = 'en'): LanguageCode {
   if (!detected) return fallback;
-  const lower = detected.toLowerCase();
+  const lower = detected.toLowerCase().trim();
+  const iso = lower.split(/[-_]/)[0];
+  if (iso in BCP47_MAP) return iso as LanguageCode;
   if (lower.includes('tamil') || lower.includes('tanglish')) return 'ta';
   if (lower.includes('hindi') || lower.includes('hinglish')) return 'hi';
+  if (lower.includes('telugu')) return 'te';
+  if (lower.includes('malayalam')) return 'ml';
+  if (lower.includes('kannada')) return 'kn';
+  if (lower.includes('marathi')) return 'mr';
+  if (lower.includes('bengali') || lower.includes('bangla')) return 'bn';
+  if (lower.includes('gujarati')) return 'gu';
+  if (lower.includes('punjabi') || lower.includes('panjabi')) return 'pa';
+  if (lower.includes('urdu')) return 'ur';
   if (lower.includes('english')) return 'en';
   return fallback;
 }
 
 export function stopSpeaking(): void {
+  activePlaybackId += 1;
+
+  if (activeAudio) {
+    try {
+      activeAudio.pause();
+      activeAudio.src = '';
+    } catch {
+      // Ignore audio cleanup errors
+    }
+    activeAudio = null;
+  }
+
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
       window.speechSynthesis.cancel();
@@ -39,9 +72,10 @@ function pickVoice(voices: SpeechSynthesisVoice[], bcpTag: string): SpeechSynthe
   return voices.find((v) => v.lang.toLowerCase().startsWith(prefix));
 }
 
-export function speakQuestion(
+function speakWithWebSynthesis(
   text: string,
   lang: LanguageCode,
+  playbackId: number,
   onEnd?: () => void,
   onStart?: () => void
 ): void {
@@ -62,6 +96,11 @@ export function speakQuestion(
   };
 
   const dispatchUtterance = () => {
+    if (playbackId !== activePlaybackId) {
+      finish();
+      return;
+    }
+
     try {
       synth.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
@@ -79,7 +118,7 @@ export function speakQuestion(
       utterance.onend = finish;
       utterance.onerror = finish;
 
-      window.setTimeout(finish, Math.min(9000, Math.max(3000, text.length * 75)));
+      window.setTimeout(finish, Math.min(9500, Math.max(3000, text.length * 75)));
       onStart?.();
       synth.speak(utterance);
     } catch {
@@ -106,3 +145,56 @@ export function speakQuestion(
   window.setTimeout(startOnce, 180);
 }
 
+/**
+ * Speaks a follow-up question in the citizen's language.
+ * Primary: Online /api/tts audio/mpeg stream (reliable on Brave, Chrome, Android).
+ * Fallback: Browser window.speechSynthesis when offline or /api/tts is unavailable.
+ */
+export function speakQuestion(
+  text: string,
+  lang: LanguageCode,
+  onEnd?: () => void,
+  onStart?: () => void
+): void {
+  stopSpeaking();
+  const trimmed = text.trim();
+  if (!trimmed || typeof window === 'undefined') {
+    onEnd?.();
+    return;
+  }
+
+  const playbackId = activePlaybackId;
+  const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
+
+  if (isOnline && typeof Audio !== 'undefined') {
+    const ttsUrl = `/api/tts?lang=${encodeURIComponent(lang)}&text=${encodeURIComponent(trimmed.slice(0, 200))}`;
+    const audio = new Audio(ttsUrl);
+    activeAudio = audio;
+
+    let fellBack = false;
+    const triggerFallback = () => {
+      if (fellBack || playbackId !== activePlaybackId) return;
+      fellBack = true;
+      activeAudio = null;
+      speakWithWebSynthesis(trimmed, lang, playbackId, onEnd, onStart);
+    };
+
+    audio.onplay = () => {
+      if (playbackId === activePlaybackId) onStart?.();
+    };
+    audio.onended = () => {
+      if (activeAudio === audio) activeAudio = null;
+      onEnd?.();
+    };
+    audio.onerror = triggerFallback;
+
+    onStart?.();
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(triggerFallback);
+    }
+    return;
+  }
+
+  speakWithWebSynthesis(trimmed, lang, playbackId, onEnd, onStart);
+}
