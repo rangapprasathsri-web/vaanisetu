@@ -237,8 +237,14 @@ export function ScholarshipResults({
                 </div>
               )}
 
-              {/* Collapsible Explainable Rule Trace (Collapsed by default for zero clutter) */}
-              <div className="mt-3.5 border-t border-[#E5E0D5] pt-3">
+              {/* Compact Anti-Scam Trust Line */}
+              <p className="mt-2.5 font-mono text-[11px] font-medium text-[#157A54]">
+                Official Fee: {scheme.officialFee || '₹0 (Free on official portal)'} • Helpline:{' '}
+                {scheme.helpline || '1800-11-0001'}
+              </p>
+
+              {/* Collapsible Explainable Rule Trace & 3-Step Apply Guide (Collapsed by default) */}
+              <div className="mt-3 border-t border-[#E5E0D5] pt-3">
                 <button
                   type="button"
                   onClick={() =>
@@ -294,6 +300,19 @@ export function ScholarshipResults({
                           </span>
                         ))}
                     </div>
+
+                    {scheme.applySteps && scheme.applySteps.length > 0 && (
+                      <div className="rounded-xl border border-[#E5E0D5] bg-[#FAF8F4] p-3">
+                        <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#57534E]">
+                          How to Apply (3 Steps)
+                        </div>
+                        <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-xs text-[#141413]">
+                          {scheme.applySteps.slice(0, 3).map((step, idx) => (
+                            <li key={idx}>{step}</li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
 
                     {scheme.officialUrl && (
                       <div className="flex flex-wrap items-center gap-2 text-xs">

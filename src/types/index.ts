@@ -82,6 +82,9 @@ export interface SchemeDefinition {
   deadline: string;
   requiredDocuments: string[];
   officialUrl: string;
+  officialFee?: string;
+  helpline?: string;
+  applySteps?: string[];
   rules: {
     // Shared
     eligibleStates?: string[];

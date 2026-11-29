@@ -57,6 +57,11 @@ import {
   parseDocYesNoReply
 } from './utils/documentChecklist';
 import {
+  buildWhatsAppShareUrl,
+  openPrintableESevaiSlip
+} from './utils/applicationSlip';
+import { parsePostResultVoiceCommand } from './utils/voiceCommands';
+import {
   getRepeatPrompt,
   isMessyOrEmptyTranscript,
   nextFailedCaptureState
@@ -387,6 +392,49 @@ export function App() {
         }
       }
 
+      // Post-result voice commands activate ONLY after Top 3 schemes are displayed
+      // and neither follow-up questions nor document readiness checks are active.
+      if (docCheckIndex === null && !followUpQuestion && topMatchedSchemes.length > 0) {
+        const cmd = parsePostResultVoiceCommand(text);
+        if (cmd) {
+          if (cmd.type === 'start_over') {
+            handleStartOver();
+            return;
+          }
+          if (cmd.type === 'read_scheme') {
+            const target = topMatchedSchemes[cmd.index] || topMatchedSchemes[0];
+            if (target) handleToggleReadAloud(target);
+            return;
+          }
+          if (cmd.type === 'how_to_apply') {
+            const target = topMatchedSchemes[cmd.index] || topMatchedSchemes[0];
+            if (target) speakSchemeHowToApply(target);
+            return;
+          }
+          if (cmd.type === 'share_whatsapp') {
+            const waUrl = buildWhatsAppShareUrl({
+              citizenName: session.profile.citizenName,
+              topSchemes: topMatchedSchemes,
+              docs: topDocs,
+              docStatus,
+              lang: session.language
+            });
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
+            return;
+          }
+          if (cmd.type === 'print_slip') {
+            openPrintableESevaiSlip({
+              citizenName: session.profile.citizenName,
+              topSchemes: topMatchedSchemes,
+              docs: topDocs,
+              docStatus,
+              lang: session.language
+            });
+            return;
+          }
+        }
+      }
+
       setSession((prev) => {
         const activeLocale = getLocalePack(prev.language);
         const spokenLangCode = mapDetectedLangToCode(resolvedLang, prev.language);
@@ -675,7 +723,9 @@ export function App() {
         return;
       }
 
-      const summary = `${scheme.name}. Annual benefit ${formatInr(scheme.annualBenefitInr)}. ${scheme.benefitSummary} Apply via ${scheme.portal}.`;
+      const feeLine = scheme.officialFee || '₹0 free on official portal';
+      const stepsLine = (scheme.applySteps || []).slice(0, 3).join(' ');
+      const summary = `${scheme.name}. Annual benefit ${formatInr(scheme.annualBenefitInr)}. Official fee: ${feeLine}. ${stepsLine || scheme.benefitSummary}`;
       speakQuestion(
         summary,
         session.language,
@@ -690,6 +740,30 @@ export function App() {
       );
     },
     [clearAutoListenTimer, session.language, speakingSchemeId]
+  );
+
+  const speakSchemeHowToApply = useCallback(
+    (evaluation: SchemeEvaluation) => {
+      clearAutoListenTimer();
+      const { scheme } = evaluation;
+      const feeLine = scheme.officialFee || '₹0 free on official portal';
+      const helplineLine = scheme.helpline ? `Toll-free helpline ${scheme.helpline}.` : '';
+      const stepsLine = (scheme.applySteps || []).slice(0, 3).join(' ');
+      const text = `How to apply for ${scheme.shortName}: Official fee ${feeLine}. ${helplineLine} ${stepsLine}`;
+      speakQuestion(
+        text,
+        session.language,
+        () => {
+          setSpeakingSchemeId(null);
+          setVoiceState((curr) => (curr === 'speaking' ? 'idle' : curr));
+        },
+        () => {
+          setSpeakingSchemeId(scheme.id);
+          setVoiceState('speaking');
+        }
+      );
+    },
+    [clearAutoListenTimer, session.language]
   );
 
   const handleSampleChip = useCallback(
@@ -1113,6 +1187,18 @@ export function App() {
                             “{renderFillerAnnotatedText(interimText || latestUserEntry?.text || '')}”
                           </p>
                         )}
+
+                        {!followUpQuestion &&
+                          docCheckIndex === null &&
+                          topMatchedSchemes.length > 0 && (
+                            <p className="mt-2 font-mono text-[10.5px] text-[#57534E]">
+                              {session.language === 'ta'
+                                ? 'சொல்லிப் பாருங்கள்: "முதல் திட்டம் படி" • "எப்படி விண்ணப்பிக்க" • "WhatsApp அனுப்பு" • "புதிதாக"'
+                                : session.language === 'hi'
+                                  ? 'बोलकर देखें: "पहली योजना पढ़ो" • "आवेदन कैसे" • "WhatsApp भेजो" • "फिर से शुरू"'
+                                  : 'Try saying: "Read scheme 1" • "How to apply" • "Share on WhatsApp" • "Start over"'}
+                            </p>
+                          )}
 
                         <form onSubmit={handleTextSubmit} className="mt-3 flex items-center gap-2 border-t border-[#E5E0D5] pt-3">
                           <input

@@ -387,7 +387,7 @@ function extractMarks(text: string): number | null {
 function extractGender(text: string): Gender | null {
   const lower = text.toLowerCase();
   const femalePatterns = [
-    /\bfemale\b/i, /\bgirl\b/i, /\bdaughter\b/i, /\bwoman\b/i, /\bponnu\b/i, /\bmagal\b/i, /\bbeti\b/i,
+    /\bfemale\b/i, /\bgirl\b/i, /\bdaughter\b/i, /\bwoman\b/i, /\bhomemaker\b/i, /\bhousewife\b/i, /\bwidow\b/i, /\bmahila\b/i, /\bponnu\b/i, /\bmagal\b/i, /\bbeti\b/i,
     /மாணவி/u, /மகள்/u, /பெண்/u, /छात्रा/u, /लड़की/u, /बेटी/u, /महिला/u, /\b(?:she|her)\b/i
   ];
   if (femalePatterns.some((re) => re.test(lower))) return 'Female';

@@ -70,8 +70,10 @@ export function buildWhatsAppShareUrl(params: SlipParams): string {
 
   lines.push(`*${labels.schemesHeading}:*`);
   topSchemes.slice(0, 3).forEach((ev, idx) => {
+    const fee = ev.scheme.officialFee || '₹0 (Free)';
+    const helpline = ev.scheme.helpline || '1800-11-0001';
     lines.push(
-      `${idx + 1}. ${ev.scheme.name} (${formatInr(ev.scheme.annualBenefitInr)}/yr) — ${ev.scheme.officialUrl}`
+      `${idx + 1}. ${ev.scheme.name} (${formatInr(ev.scheme.annualBenefitInr)}/yr) | Fee: ${fee} | Helpline: ${helpline} — ${ev.scheme.officialUrl}`
     );
   });
 
@@ -129,7 +131,7 @@ export function openPrintableESevaiSlip(params: SlipParams): boolean {
       (ev, i) => `
       <tr>
         <td>${i + 1}</td>
-        <td><strong>${escapeHtml(ev.scheme.name)}</strong><br/><span class="muted">${escapeHtml(ev.scheme.benefitSummary)}</span></td>
+        <td><strong>${escapeHtml(ev.scheme.name)}</strong><br/><span class="muted">${escapeHtml(ev.scheme.benefitSummary)}</span><br/><span class="mono small">Fee: ${escapeHtml(ev.scheme.officialFee || '₹0 (Free)')} • Helpline: ${escapeHtml(ev.scheme.helpline || '1800-11-0001')}</span></td>
         <td class="mono">${escapeHtml(formatInr(ev.scheme.annualBenefitInr))}/yr</td>
         <td class="mono small">${escapeHtml(ev.scheme.officialUrl)}</td>
       </tr>`
@@ -243,8 +245,10 @@ export function formatCscOperatorText(params: SlipParams): string {
   ];
 
   topSchemes.slice(0, 3).forEach((ev, idx) => {
+    const fee = ev.scheme.officialFee || '₹0 (Free)';
+    const helpline = ev.scheme.helpline || '1800-11-0001';
     lines.push(
-      `${idx + 1}. ${ev.scheme.name} (${formatInr(ev.scheme.annualBenefitInr)}/yr) | ${ev.scheme.officialUrl}`
+      `${idx + 1}. ${ev.scheme.name} (${formatInr(ev.scheme.annualBenefitInr)}/yr) | Fee: ${fee} | Helpline: ${helpline} | ${ev.scheme.officialUrl}`
     );
   });
 

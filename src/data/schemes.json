@@ -21,7 +21,14 @@
       ],
       "minLandAcres": 0.1,
       "maxIncomeInr": 600000
-    }
+    },
+    "officialFee": "₹0 (Free on pmkisan.gov.in)",
+    "helpline": "155261",
+    "applySteps": [
+      "Visit pmkisan.gov.in or your nearest CSC with Aadhaar and land Patta.",
+      "Complete e-KYC using Aadhaar OTP or biometric at CSC.",
+      "Save your registration number to track ₹2,000 instalment status."
+    ]
   },
   {
     "id": "pmfby-2026",
@@ -45,7 +52,14 @@
       ],
       "minLandAcres": 0.1,
       "requiresCropType": true
-    }
+    },
+    "officialFee": "₹0 portal / 1.5%–2% crop premium",
+    "helpline": "14447",
+    "applySteps": [
+      "Apply at pmfby.gov.in or your bank/CSC before the seasonal cutoff.",
+      "Submit Aadhaar, land record, and sowing certificate.",
+      "Collect the policy receipt number for claim tracking."
+    ]
   },
   {
     "id": "kcc-2026",
@@ -69,7 +83,14 @@
       ],
       "minLandAcres": 0.25,
       "requiresCropType": true
-    }
+    },
+    "officialFee": "₹0 processing (up to ₹3L)",
+    "helpline": "1800-180-1551",
+    "applySteps": [
+      "Visit your nearest public sector bank or CSC with Aadhaar and Patta.",
+      "Fill the 1-page Kisan Credit Card form with crop details.",
+      "Collect your RuPay KCC card and passbook."
+    ]
   },
   {
     "id": "soil-health-card-2026",
@@ -91,7 +112,14 @@
         "All India"
       ],
       "minLandAcres": 0.05
-    }
+    },
+    "officialFee": "₹0 (Free Govt Soil Testing)",
+    "helpline": "1800-180-1551",
+    "applySteps": [
+      "Request soil sample collection at your village agriculture office or Krishi Vigyan Kendra.",
+      "Submit Aadhaar and survey number for sample tagging.",
+      "Download your Soil Health Card report from soilhealth.dac.gov.in."
+    ]
   },
   {
     "id": "pm-vishwakarma-2026",
@@ -135,7 +163,14 @@
       ],
       "minAge": 18,
       "disallowGovtFamilyMember": true
-    }
+    },
+    "officialFee": "₹0 (Free at CSC)",
+    "helpline": "1800-267-7777",
+    "applySteps": [
+      "Visit your nearest CSC with Aadhaar, mobile, and bank passbook.",
+      "Complete Aadhaar biometric e-KYC and select your traditional trade.",
+      "Collect the PM Vishwakarma Digital ID and ₹15,000 toolkit voucher."
+    ]
   },
   {
     "id": "pm-svanidhi-2026",
@@ -166,7 +201,14 @@
         "Basket / Mat / Broom Maker"
       ],
       "minAge": 18
-    }
+    },
+    "officialFee": "₹0 (Free online / CSC)",
+    "helpline": "1800-11-0001",
+    "applySteps": [
+      "Apply at pmsvanidhi.mohua.gov.in or through your ULB/CSC.",
+      "Upload Aadhaar, mobile-linked bank account, and vending certificate/LOR.",
+      "Track loan sanction and ₹10,000–₹50,000 disbursal online."
+    ]
   },
   {
     "id": "pm-mudra-2026",
@@ -191,7 +233,14 @@
       "requiresAnyTrade": true,
       "minAge": 18,
       "maxIncomeInr": 800000
-    }
+    },
+    "officialFee": "₹0 (No collateral fee)",
+    "helpline": "1800-180-1111",
+    "applySteps": [
+      "Apply via udyamimitra.in or visit any bank branch with Aadhaar & business plan.",
+      "Choose Shishu (up to ₹50k), Kishore, or Tarun loan tier.",
+      "Collect sanction letter and verify zero collateral charges."
+    ]
   },
   {
     "id": "pm-yasasvi-2026",
@@ -225,7 +274,14 @@
       ],
       "maxIncomeInr": 250000,
       "minMarksPercent": 60
-    }
+    },
+    "officialFee": "₹0 (Free on NSP)",
+    "helpline": "0120-6619540",
+    "applySteps": [
+      "Register on scholarships.gov.in (NSP) with Aadhaar and OTR ID.",
+      "Upload Class 8/10 marksheet, income, and OBC/EBC/DNT certificate.",
+      "Submit and download the NSP acknowledgement slip for school verification."
+    ]
   },
   {
     "id": "pm-usp-csss-2026",
@@ -264,7 +320,14 @@
       ],
       "maxIncomeInr": 450000,
       "minMarksPercent": 80
-    }
+    },
+    "officialFee": "₹0 (Free on NSP)",
+    "helpline": "0120-6619540",
+    "applySteps": [
+      "Generate One-Time Registration (OTR) on scholarships.gov.in.",
+      "Select Central Sector Scheme (PM-USP CSSS) and upload Class 12 marksheet & income proof.",
+      "Ensure your college nodal officer verifies the application before deadline."
+    ]
   },
   {
     "id": "aicte-pragati-2026",
@@ -304,7 +367,14 @@
       ],
       "maxIncomeInr": 800000,
       "minMarksPercent": 50
-    }
+    },
+    "officialFee": "₹0 (Free on NSP)",
+    "helpline": "011-29581000",
+    "applySteps": [
+      "Register on scholarships.gov.in under AICTE Pragati Scheme for Girls.",
+      "Upload AICTE institute admission proof, tuition receipt, and income certificate.",
+      "Track institute verification and DBT credit to your NPCI-linked bank account."
+    ]
   },
   {
     "id": "post-matric-sc-2026",
@@ -340,7 +410,14 @@
       ],
       "maxIncomeInr": 250000,
       "minMarksPercent": 40
-    }
+    },
+    "officialFee": "₹0 (Free on NSP / State Portal)",
+    "helpline": "0120-6619540",
+    "applySteps": [
+      "Apply on scholarships.gov.in or your State Scholarship Portal.",
+      "Upload SC caste certificate, income proof (<= ₹2.5L), and bonafide certificate.",
+      "Download the submitted receipt and notify your college scholarship cell."
+    ]
   },
   {
     "id": "post-matric-st-2026",
@@ -376,7 +453,14 @@
       ],
       "maxIncomeInr": 250000,
       "minMarksPercent": 40
-    }
+    },
+    "officialFee": "₹0 (Free on NSP / State Portal)",
+    "helpline": "0120-6619540",
+    "applySteps": [
+      "Apply on scholarships.gov.in with your ST certificate and Aadhaar.",
+      "Attach family income certificate and latest marksheet.",
+      "Verify institute approval on the NSP dashboard."
+    ]
   },
   {
     "id": "post-matric-obc-2026",
@@ -413,7 +497,14 @@
       ],
       "maxIncomeInr": 250000,
       "minMarksPercent": 45
-    }
+    },
+    "officialFee": "₹0 (Free on NSP / State Portal)",
+    "helpline": "0120-6619540",
+    "applySteps": [
+      "Apply on scholarships.gov.in under PM-YASASVI / OBC Post-Matric.",
+      "Upload OBC non-creamy layer certificate, income proof, and fee receipt.",
+      "Save your NSP application ID for DBT tracking."
+    ]
   },
   {
     "id": "tn-pudhumai-penn-2026",
@@ -453,7 +544,14 @@
         "Female"
       ],
       "requiresGovtSchool": true
-    }
+    },
+    "officialFee": "₹0 (Free via College Nodal Officer)",
+    "helpline": "1100",
+    "applySteps": [
+      "Submit Aadhaar, NPCI bank passbook, and Class 6–12 Govt School EMIS details to your college nodal officer.",
+      "Verify biometric/OTP authentication on the Pudhumai Penn portal.",
+      "Receive ₹1,000/month directly via DBT in your bank account."
+    ]
   },
   {
     "id": "tn-tamil-pudhalvan-2026",
@@ -493,7 +591,14 @@
         "Male"
       ],
       "requiresGovtSchool": true
-    }
+    },
+    "officialFee": "₹0 (Free via College Nodal Officer)",
+    "helpline": "1100",
+    "applySteps": [
+      "Submit Aadhaar, bank passbook, and Class 6–12 Govt School EMIS record at your college.",
+      "Complete portal verification through your college nodal officer.",
+      "Track ₹1,000/month DBT credit in your bank passbook."
+    ]
   },
   {
     "id": "tn-first-graduate-2026",
@@ -531,7 +636,14 @@
       ],
       "minMarksPercent": 45,
       "requiresFirstGen": true
-    }
+    },
+    "officialFee": "₹0 online / ₹60 max at e-Sevai",
+    "helpline": "1100",
+    "applySteps": [
+      "Apply for First Graduate Certificate at tnesevai.tn.gov.in or nearest e-Sevai centre.",
+      "Submit family ration card, Aadhaar, and self-declaration.",
+      "Present the e-Sevai certificate at college admission for full tuition fee waiver."
+    ]
   },
   {
     "id": "nmms-2026",
@@ -568,7 +680,14 @@
       "maxIncomeInr": 350000,
       "minMarksPercent": 55,
       "requiresGovtSchool": true
-    }
+    },
+    "officialFee": "₹0 (Free via School / NSP)",
+    "helpline": "0120-6619540",
+    "applySteps": [
+      "Register for the state NMMS exam through your Govt/Aided school headmaster.",
+      "After qualifying, claim the scholarship on scholarships.gov.in (NSP).",
+      "Upload income certificate and Class 8–11 promotion proof for ₹12,000/yr DBT."
+    ]
   },
   {
     "id": "post-matric-minority-2026",
@@ -603,7 +722,14 @@
       ],
       "maxIncomeInr": 250000,
       "minMarksPercent": 50
-    }
+    },
+    "officialFee": "₹0 (Free on NSP)",
+    "helpline": "0120-6619540",
+    "applySteps": [
+      "Log in to scholarships.gov.in and choose Minority Post-Matric Scholarship.",
+      "Upload minority community self-declaration, income proof, and marksheet.",
+      "Track institute verification and DBT status online."
+    ]
   },
   {
     "id": "top-class-sc-2026",
@@ -635,7 +761,14 @@
       ],
       "maxIncomeInr": 800000,
       "minMarksPercent": 60
-    }
+    },
+    "officialFee": "₹0 (Free on NSP)",
+    "helpline": "0120-6619540",
+    "applySteps": [
+      "Apply on scholarships.gov.in after admission to a notified premier institute.",
+      "Upload SC certificate, income proof (<= ₹8L), and tuition fee structure.",
+      "Keep the NSP receipt for direct fee & allowance disbursal."
+    ]
   },
   {
     "id": "dst-inspire-she-2026",
@@ -670,7 +803,14 @@
         "All India"
       ],
       "minMarksPercent": 88
-    }
+    },
+    "officialFee": "₹0 (Free on online-inspire.gov.in)",
+    "helpline": "011-26590233",
+    "applySteps": [
+      "Register at online-inspire.gov.in under Scholarship for Higher Education (SHE).",
+      "Upload Class 12 top-1% / JEE / NEET endorsement and B.Sc/Integrated M.Sc bonafide.",
+      "Submit annual performance report for ₹80,000/yr release."
+    ]
   },
   {
     "id": "aicte-swanath-2026",
@@ -706,7 +846,14 @@
       ],
       "maxIncomeInr": 800000,
       "minMarksPercent": 50
-    }
+    },
+    "officialFee": "₹0 (Free on NSP)",
+    "helpline": "011-29581000",
+    "applySteps": [
+      "Apply on scholarships.gov.in under AICTE Swanath Scholarship.",
+      "Upload supporting eligibility certificate (orphan / martyr ward / COVID-affected) and bonafide.",
+      "Collect NSP acknowledgement slip after institute verification."
+    ]
   },
   {
     "id": "startup-india-seed-fund-2026",
@@ -730,7 +877,14 @@
       ],
       "minAge": 18,
       "requiresSector": true
-    }
+    },
+    "officialFee": "₹0 (Free on startupindia.gov.in)",
+    "helpline": "1800-115-565",
+    "applySteps": [
+      "Obtain DPIIT recognition at startupindia.gov.in.",
+      "Apply under Seed Fund Scheme and select up to 3 eligible incubators.",
+      "Submit pitch deck and prototype milestone plan."
+    ]
   },
   {
     "id": "nidhi-prayas-2026",
@@ -754,7 +908,14 @@
       ],
       "minAge": 18,
       "requiresSector": true
-    }
+    },
+    "officialFee": "₹0 (Free via PRAYAS Centre)",
+    "helpline": "011-26590233",
+    "applySteps": [
+      "Check active PRAYAS Centres (PCs) at nidhi-prayas.in.",
+      "Submit hardware prototype proposal with BOM and commercialization plan.",
+      "Present before the incubator evaluation committee."
+    ]
   },
   {
     "id": "pmkvy-4-2026",
@@ -776,7 +937,14 @@
         "All India"
       ],
       "minAge": 15
-    }
+    },
+    "officialFee": "₹0 (100% Free Govt Skill Training)",
+    "helpline": "088000-55555",
+    "applySteps": [
+      "Register on skillindiadigital.gov.in using Aadhaar e-KYC.",
+      "Select a nearby accredited PMKVY 4.0 training centre and job role.",
+      "Complete training and assessment to receive Skill India certificate."
+    ]
   },
   {
     "id": "pmegp-2026",
@@ -799,7 +967,14 @@
         "All India"
       ],
       "minAge": 18
-    }
+    },
+    "officialFee": "₹0 (Free on kviconline.gov.in)",
+    "helpline": "1800-3000-0034",
+    "applySteps": [
+      "Apply online at kviconline.gov.in/pmegpeportal with Aadhaar and project report.",
+      "Submit EDP training preference and bank branch details.",
+      "Track KVIC/DIC approval and 15%–35% margin money subsidy."
+    ]
   },
   {
     "id": "pmjay-universal-2026",
@@ -821,6 +996,598 @@
         "All India"
       ],
       "maxIncomeInr": 300000
+    },
+    "officialFee": "₹0 (Free Ayushman Card)",
+    "helpline": "14555",
+    "applySteps": [
+      "Check eligibility at beneficiary.nha.gov.in or nearest Ayushman Mitra / CSC.",
+      "Complete Aadhaar e-KYC to download your ₹5L Ayushman Card.",
+      "Show the card at any empanelled hospital for cashless treatment."
+    ]
+  },
+  {
+    "id": "pm-kusum-2026",
+    "persona": "farmer",
+    "name": "PM-KUSUM Solar Agriculture Pump Scheme",
+    "shortName": "PM-KUSUM",
+    "provider": "Ministry of New & Renewable Energy",
+    "portal": "pmkusum.mnre.gov.in",
+    "annualBenefitInr": 120000,
+    "benefitSummary": "Up to 60% central & state subsidy for standalone solar agricultural water pumps.",
+    "deadline": "State Nodal Window Open",
+    "requiredDocuments": [
+      "Aadhaar Card",
+      "Land Record (Patta / Khatauni)",
+      "Bank Passbook"
+    ],
+    "officialUrl": "https://pmkusum.mnre.gov.in/",
+    "officialFee": "₹0 portal (Subsidy credited; farmer share varies)",
+    "helpline": "1800-180-3333",
+    "applySteps": [
+      "Apply through your State Renewable Energy Portal or nearest CSC.",
+      "Upload Aadhaar, land record, and water-source declaration.",
+      "Verify pump installation for subsidy release."
+    ],
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ],
+      "minLandAcres": 0.5,
+      "requiresCropType": true
+    }
+  },
+  {
+    "id": "enam-2026",
+    "persona": "farmer",
+    "name": "e-NAM (National Agriculture Market)",
+    "shortName": "e-NAM",
+    "provider": "Ministry of Agriculture & Farmers Welfare",
+    "portal": "enam.gov.in",
+    "annualBenefitInr": 15000,
+    "benefitSummary": "Transparent pan-India online mandi trading with direct bank settlement for farm produce.",
+    "deadline": "Rolling Registration",
+    "requiredDocuments": [
+      "Aadhaar Card",
+      "Bank Passbook",
+      "Land Record (Patta / Khatauni)"
+    ],
+    "officialUrl": "https://enam.gov.in/",
+    "officialFee": "₹0 (Free Farmer Registration)",
+    "helpline": "1800-270-0224",
+    "applySteps": [
+      "Register free at enam.gov.in or your local APMC mandi helpdesk.",
+      "Link Aadhaar and bank account for direct e-payment.",
+      "List harvested produce lot for pan-India e-bidding."
+    ],
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ],
+      "minLandAcres": 0.1,
+      "requiresCropType": true
+    }
+  },
+  {
+    "id": "aicte-saksham-2026",
+    "persona": "student",
+    "name": "AICTE Saksham Scholarship (Specially-Abled)",
+    "shortName": "AICTE Saksham",
+    "provider": "AICTE / Ministry of Education",
+    "portal": "scholarships.gov.in",
+    "annualBenefitInr": 50000,
+    "benefitSummary": "₹50,000/year for differently-abled students (>=40% disability) in AICTE technical degree/diploma.",
+    "deadline": "NSP 2026–27 Window",
+    "requiredDocuments": [
+      "Aadhaar Card",
+      "UDID / Disability Certificate",
+      "Income Certificate",
+      "College Bonafide ID",
+      "Bank Passbook"
+    ],
+    "officialUrl": "https://scholarships.gov.in/",
+    "officialFee": "₹0 (Free on NSP)",
+    "helpline": "011-29581000",
+    "applySteps": [
+      "Apply on scholarships.gov.in under AICTE Saksham Scholarship.",
+      "Upload UDID/Disability certificate (>=40%), income proof, and college bonafide.",
+      "Track institute verification and DBT credit."
+    ],
+    "rules": {
+      "eligibleCourses": [
+        "diploma",
+        "ug_engineering"
+      ],
+      "eligibleStates": [
+        "All India"
+      ],
+      "maxIncomeInr": 800000,
+      "minMarksPercent": 45
+    }
+  },
+  {
+    "id": "pm-vidyalaxmi-2026",
+    "persona": "student",
+    "name": "PM-Vidyalaxmi Higher Education Loan & Subvention",
+    "shortName": "PM-Vidyalaxmi",
+    "provider": "Ministry of Education",
+    "portal": "pmvidyalaxmi.co.in",
+    "annualBenefitInr": 75000,
+    "benefitSummary": "Collateral-free, guarantor-free education loan up to ₹7.5L–₹10L with 3% interest subvention.",
+    "deadline": "Rolling Academic Admissions",
+    "requiredDocuments": [
+      "Aadhaar Card",
+      "College Admission Letter",
+      "Income Certificate",
+      "Latest Marksheet"
+    ],
+    "officialUrl": "https://pmvidyalaxmi.co.in/",
+    "officialFee": "₹0 portal fee",
+    "helpline": "1800-11-0001",
+    "applySteps": [
+      "Register on pmvidyalaxmi.co.in with your Quality Higher Education Institution admission letter.",
+      "Upload family income proof (<= ₹8L for interest subvention) and marksheet.",
+      "Select preferred bank and track digital loan sanction."
+    ],
+    "rules": {
+      "eligibleCourses": [
+        "ug_general",
+        "ug_engineering",
+        "ug_medical",
+        "pg"
+      ],
+      "eligibleStates": [
+        "All India"
+      ],
+      "maxIncomeInr": 800000,
+      "minMarksPercent": 50
+    }
+  },
+  {
+    "id": "eshram-2026",
+    "persona": "artisan",
+    "name": "e-Shram Unorganised Worker Card & Insurance",
+    "shortName": "e-Shram",
+    "provider": "Ministry of Labour & Employment",
+    "portal": "eshram.gov.in",
+    "annualBenefitInr": 200000,
+    "benefitSummary": "Universal UAN card for unorganised workers with ₹2L accidental death/disability cover.",
+    "deadline": "Rolling Registration",
+    "requiredDocuments": [
+      "Aadhaar Card",
+      "Bank Passbook",
+      "Mobile Linked to Aadhaar"
+    ],
+    "officialUrl": "https://eshram.gov.in/",
+    "officialFee": "₹0 (Free Self-Registration / CSC)",
+    "helpline": "14434",
+    "applySteps": [
+      "Visit eshram.gov.in or your nearest CSC with Aadhaar and bank passbook.",
+      "Complete OTP e-KYC and select your occupation code.",
+      "Download your 12-digit e-Shram UAN card immediately."
+    ],
+    "rules": {
+      "requiresAnyTrade": true,
+      "minAge": 16,
+      "eligibleStates": [
+        "All India"
+      ]
+    }
+  },
+  {
+    "id": "pm-sym-2026",
+    "persona": "artisan",
+    "name": "PM Shram Yogi Maan-dhan (PM-SYM) Pension",
+    "shortName": "PM-SYM Pension",
+    "provider": "Ministry of Labour & Employment",
+    "portal": "maandhan.in",
+    "annualBenefitInr": 36000,
+    "benefitSummary": "Guaranteed ₹3,000/month (₹36,000/yr) pension after age 60 with 50% matching Govt contribution.",
+    "deadline": "Rolling Enrolment",
+    "requiredDocuments": [
+      "Aadhaar Card",
+      "Bank Passbook",
+      "e-Shram UAN"
+    ],
+    "officialUrl": "https://maandhan.in/",
+    "officialFee": "₹0 enrolment fee (Monthly contribution ₹55–₹200)",
+    "helpline": "1800-267-6888",
+    "applySteps": [
+      "Visit maandhan.in or your nearest CSC with Aadhaar and savings passbook.",
+      "Authorize auto-debit for your age-matched monthly contribution.",
+      "Download your PM-SYM Pension Card."
+    ],
+    "rules": {
+      "requiresAnyTrade": true,
+      "minAge": 18,
+      "maxIncomeInr": 180000,
+      "eligibleStates": [
+        "All India"
+      ]
+    }
+  },
+  {
+    "id": "mgnrega-2026",
+    "persona": "general",
+    "name": "MGNREGA 100-Day Rural Employment Guarantee",
+    "shortName": "MGNREGA",
+    "provider": "Ministry of Rural Development",
+    "portal": "nrega.nic.in",
+    "annualBenefitInr": 30000,
+    "benefitSummary": "Legal guarantee of 100 days of wage employment per year for rural adult households.",
+    "deadline": "Rolling Gram Panchayat",
+    "requiredDocuments": [
+      "Aadhaar Card",
+      "Bank Passbook",
+      "Ration Card / Residence Proof"
+    ],
+    "officialUrl": "https://nrega.nic.in/",
+    "officialFee": "₹0 (Free Job Card at Gram Panchayat)",
+    "helpline": "1800-11-0001",
+    "applySteps": [
+      "Apply for a Job Card at your Gram Panchayat office with Aadhaar and photo.",
+      "Receive your MGNREGA Job Card within 15 days.",
+      "Submit dated work demand receipt to receive wages via DBT."
+    ],
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ],
+      "minAge": 18
+    }
+  },
+  {
+    "id": "pm-ujjwala-2026",
+    "persona": "general",
+    "name": "Pradhan Mantri Ujjwala Yojana (PMUY 2.0)",
+    "shortName": "PM Ujjwala",
+    "provider": "Ministry of Petroleum & Natural Gas",
+    "portal": "pmuy.gov.in",
+    "annualBenefitInr": 3600,
+    "benefitSummary": "Deposit-free LPG gas connection + first refill & stove support for women from low-income households.",
+    "deadline": "Rolling Registration",
+    "requiredDocuments": [
+      "Aadhaar Card",
+      "Ration Card",
+      "Bank Passbook"
+    ],
+    "officialUrl": "https://www.pmuy.gov.in/",
+    "officialFee": "₹0 connection deposit",
+    "helpline": "1800-266-6696",
+    "applySteps": [
+      "Apply at pmuy.gov.in or your nearest LPG distributor (Indane/HP/Bharatgas).",
+      "Submit woman applicant's Aadhaar, ration card, and bank passbook.",
+      "Collect free LPG connection after KYC verification."
+    ],
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ],
+      "eligibleGenders": [
+        "Female"
+      ],
+      "maxIncomeInr": 200000
+    }
+  },
+  {
+    "id": "pmmvy-2026",
+    "persona": "general",
+    "name": "Pradhan Mantri Matru Vandana Yojana (PMMVY)",
+    "shortName": "PMMVY",
+    "provider": "Ministry of Women & Child Development",
+    "portal": "pmmvy.wcd.gov.in",
+    "annualBenefitInr": 5000,
+    "benefitSummary": "₹5,000–₹6,000 direct cash maternity benefit for pregnant & lactating women.",
+    "deadline": "Rolling Anganwadi / Portal",
+    "requiredDocuments": [
+      "Aadhaar Card",
+      "MCP / Mother-Child Card",
+      "Bank Passbook"
+    ],
+    "officialUrl": "https://pmmvy.wcd.gov.in/",
+    "officialFee": "₹0 (Free via Anganwadi / Portal)",
+    "helpline": "14408",
+    "applySteps": [
+      "Register pregnancy at your nearest Anganwadi / ASHA centre or pmmvy.wcd.gov.in.",
+      "Submit Aadhaar, MCP card, and NPCI-linked bank account.",
+      "Receive ₹5,000 in instalments directly via DBT."
+    ],
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ],
+      "eligibleGenders": [
+        "Female"
+      ],
+      "maxIncomeInr": 800000
+    }
+  },
+  {
+    "id": "lakhpati-didi-2026",
+    "persona": "general",
+    "name": "Lakhpati Didi / DAY-NRLM Women SHG Livelihood",
+    "shortName": "Lakhpati Didi",
+    "provider": "Ministry of Rural Development",
+    "portal": "nrlm.gov.in",
+    "annualBenefitInr": 100000,
+    "benefitSummary": "Skill training, interest-free SHG revolving fund, and micro-enterprise credit for women.",
+    "deadline": "Rolling SHG Enrolment",
+    "requiredDocuments": [
+      "Aadhaar Card",
+      "Bank Passbook",
+      "SHG Membership ID"
+    ],
+    "officialUrl": "https://nrlm.gov.in/",
+    "officialFee": "₹0 (Free via Gram Sabha / SHG)",
+    "helpline": "1800-11-0001",
+    "applySteps": [
+      "Join a registered Self-Help Group (SHG) at your Gram Panchayat / Block office.",
+      "Link Aadhaar and bank passbook to your SHG LokOS profile.",
+      "Apply for livelihood training and revolving credit through your SHG."
+    ],
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ],
+      "eligibleGenders": [
+        "Female"
+      ],
+      "maxIncomeInr": 300000
+    }
+  },
+  {
+    "id": "tn-magalir-urimai-2026",
+    "persona": "general",
+    "name": "Kalaignar Magalir Urimai Thogai (KMUT)",
+    "shortName": "Magalir Urimai",
+    "provider": "Govt of Tamil Nadu",
+    "portal": "kmut.tn.gov.in",
+    "annualBenefitInr": 12000,
+    "benefitSummary": "₹1,000/month (₹12,000/yr) direct income support for eligible women heads of households in TN.",
+    "deadline": "Special Camp / e-Sevai",
+    "requiredDocuments": [
+      "Aadhaar Card",
+      "Ration Card",
+      "Bank Passbook"
+    ],
+    "officialUrl": "https://kmut.tn.gov.in/",
+    "officialFee": "₹0 (Free at Ration Shop / e-Sevai)",
+    "helpline": "1100",
+    "applySteps": [
+      "Visit your nearest Tamil Nadu e-Sevai or PDS ration shop camp.",
+      "Submit Aadhaar, Family Smart Ration Card, and bank passbook.",
+      "Track DBT ₹1,000/month status on kmut.tn.gov.in."
+    ],
+    "rules": {
+      "eligibleStates": [
+        "Tamil Nadu"
+      ],
+      "eligibleGenders": [
+        "Female"
+      ],
+      "maxIncomeInr": 250000
+    }
+  },
+  {
+    "id": "ka-gruha-lakshmi-2026",
+    "persona": "general",
+    "name": "Gruha Lakshmi Scheme (Karnataka)",
+    "shortName": "Gruha Lakshmi",
+    "provider": "Govt of Karnataka",
+    "portal": "sevasindhu.karnataka.gov.in",
+    "annualBenefitInr": 24000,
+    "benefitSummary": "₹2,000/month (₹24,000/yr) direct benefit for women heads of households in Karnataka.",
+    "deadline": "Rolling Seva Sindhu",
+    "requiredDocuments": [
+      "Aadhaar Card",
+      "Ration Card (BPL/APL)",
+      "Bank Passbook"
+    ],
+    "officialUrl": "https://sevasindhu.karnataka.gov.in/",
+    "officialFee": "₹0 (Free at Grama One / Karnataka One)",
+    "helpline": "1902",
+    "applySteps": [
+      "Visit Grama One / Karnataka One / Bapuji Seva Kendra or Seva Sindhu portal.",
+      "Submit woman head Aadhaar, Ration Card, and NPCI-linked bank details.",
+      "Save acknowledgement slip for ₹2,000/month DBT."
+    ],
+    "rules": {
+      "eligibleStates": [
+        "Karnataka"
+      ],
+      "eligibleGenders": [
+        "Female"
+      ],
+      "maxIncomeInr": 200000
+    }
+  },
+  {
+    "id": "mh-ladki-bahin-2026",
+    "persona": "general",
+    "name": "Mukhyamantri Majhi Ladki Bahin Yojana",
+    "shortName": "Majhi Ladki Bahin",
+    "provider": "Govt of Maharashtra",
+    "portal": "ladakibahin.maharashtra.gov.in",
+    "annualBenefitInr": 18000,
+    "benefitSummary": "₹1,500/month (₹18,000/yr) financial assistance for eligible women in Maharashtra.",
+    "deadline": "State Portal Open",
+    "requiredDocuments": [
+      "Aadhaar Card",
+      "Domicile / Ration Card",
+      "Income Certificate",
+      "Bank Passbook"
+    ],
+    "officialUrl": "https://ladakibahin.maharashtra.gov.in/",
+    "officialFee": "₹0 (Free via Nari Shakti Doot / Maha e-Seva)",
+    "helpline": "181",
+    "applySteps": [
+      "Apply on ladakibahin.maharashtra.gov.in or Anganwadi / Setu centre.",
+      "Upload Aadhaar, Maharashtra domicile/ration card, and income proof (<= ₹2.5L).",
+      "Verify e-KYC for ₹1,500/month DBT."
+    ],
+    "rules": {
+      "eligibleStates": [
+        "Maharashtra"
+      ],
+      "eligibleGenders": [
+        "Female"
+      ],
+      "maxIncomeInr": 250000
+    }
+  },
+  {
+    "id": "ignoaps-2026",
+    "persona": "general",
+    "name": "Indira Gandhi National Old Age Pension (IGNOAPS)",
+    "shortName": "Old Age Pension",
+    "provider": "Ministry of Rural Development (NSAP)",
+    "portal": "nsap.nic.in",
+    "annualBenefitInr": 12000,
+    "benefitSummary": "Monthly pension support for senior citizens (age 60+) from BPL / low-income households.",
+    "deadline": "Rolling Block / Tehsil",
+    "requiredDocuments": [
+      "Aadhaar Card",
+      "Age Proof",
+      "Income / BPL Certificate",
+      "Bank Passbook"
+    ],
+    "officialUrl": "https://nsap.nic.in/",
+    "officialFee": "₹0 (Free at Panchayat / CSC / e-Sevai)",
+    "helpline": "1800-11-0001",
+    "applySteps": [
+      "Submit application at your Gram Panchayat, ULB, or state e-Sevai / CSC.",
+      "Attach Aadhaar, age proof (60+ yrs), BPL/income card, and bank passbook.",
+      "Collect receipt to track monthly DBT pension."
+    ],
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ],
+      "minAge": 60,
+      "maxIncomeInr": 200000
+    }
+  },
+  {
+    "id": "ignwps-2026",
+    "persona": "general",
+    "name": "Indira Gandhi National Widow Pension (IGNWPS)",
+    "shortName": "Widow Pension",
+    "provider": "Ministry of Rural Development (NSAP)",
+    "portal": "nsap.nic.in",
+    "annualBenefitInr": 12000,
+    "benefitSummary": "Monthly social security pension for widows (age 40+) from low-income households.",
+    "deadline": "Rolling Block / Tehsil",
+    "requiredDocuments": [
+      "Aadhaar Card",
+      "Husband Death Certificate",
+      "Income / BPL Certificate",
+      "Bank Passbook"
+    ],
+    "officialUrl": "https://nsap.nic.in/",
+    "officialFee": "₹0 (Free at Panchayat / CSC / e-Sevai)",
+    "helpline": "1800-11-0001",
+    "applySteps": [
+      "Apply at your local Panchayat/Municipality or state e-Sevai / CSC.",
+      "Upload Aadhaar, spouse death certificate, income/BPL proof, and passbook.",
+      "Track monthly pension approval on nsap.nic.in."
+    ],
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ],
+      "eligibleGenders": [
+        "Female"
+      ],
+      "minAge": 40,
+      "maxIncomeInr": 200000
+    }
+  },
+  {
+    "id": "pmsby-2026",
+    "persona": "general",
+    "name": "Pradhan Mantri Suraksha Bima Yojana (PMSBY)",
+    "shortName": "PM Suraksha Bima",
+    "provider": "Ministry of Finance",
+    "portal": "jansuraksha.gov.in",
+    "annualBenefitInr": 200000,
+    "benefitSummary": "₹2,00,000 accidental death & disability insurance for just ₹20/year.",
+    "deadline": "Annual Auto-Renewal",
+    "requiredDocuments": [
+      "Aadhaar Card",
+      "Bank Passbook"
+    ],
+    "officialUrl": "https://jansuraksha.gov.in/",
+    "officialFee": "₹20/year premium (Zero portal fee)",
+    "helpline": "1800-180-1111",
+    "applySteps": [
+      "Visit your savings bank branch or net-banking/UPI JanSuraksha menu.",
+      "Give consent for ₹20/year auto-debit.",
+      "Download your ₹2L PMSBY Certificate of Insurance."
+    ],
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ],
+      "minAge": 18
+    }
+  },
+  {
+    "id": "pmay-gramin-2026",
+    "persona": "general",
+    "name": "Pradhan Mantri Awas Yojana (PMAY-G / PMAY-U)",
+    "shortName": "PM Awas Yojana",
+    "provider": "Ministry of Rural Development / MoHUA",
+    "portal": "pmayg.nic.in",
+    "annualBenefitInr": 120000,
+    "benefitSummary": "₹1.20L–₹2.50L pucca house construction / interest subsidy assistance for houseless families.",
+    "deadline": "Awas+ / Municipal Window",
+    "requiredDocuments": [
+      "Aadhaar Card",
+      "Income Certificate",
+      "Bank Passbook",
+      "Land / Residence Proof"
+    ],
+    "officialUrl": "https://pmayg.nic.in/",
+    "officialFee": "₹0 (Free at Gram Panchayat / ULB)",
+    "helpline": "1800-11-6446",
+    "applySteps": [
+      "Verify your name in the SECC/Awas+ list at your Gram Panchayat or ULB.",
+      "Submit Aadhaar, bank passbook, and kutcha-house geo-tag verification.",
+      "Receive construction instalments via DBT."
+    ],
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ],
+      "maxIncomeInr": 300000
+    }
+  },
+  {
+    "id": "pm-surya-ghar-2026",
+    "persona": "general",
+    "name": "PM Surya Ghar: Muft Bijli Yojana",
+    "shortName": "PM Surya Ghar",
+    "provider": "Ministry of New & Renewable Energy",
+    "portal": "pmsuryaghar.gov.in",
+    "annualBenefitInr": 78000,
+    "benefitSummary": "Up to ₹78,000 subsidy for residential rooftop solar panels + up to 300 units free electricity/month.",
+    "deadline": "Rolling National Portal",
+    "requiredDocuments": [
+      "Aadhaar Card",
+      "Latest Electricity Bill",
+      "Bank Passbook"
+    ],
+    "officialUrl": "https://pmsuryaghar.gov.in/",
+    "officialFee": "₹0 portal registration",
+    "helpline": "15555",
+    "applySteps": [
+      "Register at pmsuryaghar.gov.in using your electricity consumer number.",
+      "Select a registered solar vendor and get DISCOM feasibility approval.",
+      "Submit bank details after net-meter installation for ₹78,000 DBT subsidy."
+    ],
+    "rules": {
+      "eligibleStates": [
+        "All India"
+      ]
     }
   }
 ]
