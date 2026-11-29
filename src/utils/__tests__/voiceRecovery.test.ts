@@ -5,33 +5,25 @@ import { EMPTY_PROFILE } from '../../services/db';
 import { formatCscOperatorText } from '../applicationSlip';
 import { extractTopDocuments, getTopMatchedSchemes } from '../documentChecklist';
 import {
+  getHoldHintPrompt,
   getRepeatPrompt,
-  isMessyOrEmptyTranscript,
-  nextFailedCaptureState
+  isMessyOrEmptyTranscript
 } from '../voiceRecovery';
 
-describe('Wispr-Grade Voice Recovery, Mid-Flow Correction & CSC Operator Copy', () => {
-  it('detects empty/garbled transcripts and triggers Hold-to-Talk suggestion after 2 failures', () => {
+describe('Hold-to-Speak Voice Recovery, Mid-Flow Correction & CSC Operator Copy', () => {
+  it('detects empty/garbled transcripts and provides localized hold-to-speak prompts', () => {
     expect(isMessyOrEmptyTranscript('')).toBe(true);
     expect(isMessyOrEmptyTranscript('a')).toBe(true);
     expect(isMessyOrEmptyTranscript('... ! ?')).toBe(true);
     expect(isMessyOrEmptyTranscript('தமிழ்நாடு')).toBe(false);
 
-    expect(getRepeatPrompt('en')).toContain('repeat');
-    expect(getRepeatPrompt('ta')).toContain('மீண்டும்');
-    expect(getRepeatPrompt('hi')).toContain('फिर से');
+    expect(getRepeatPrompt('en')).toContain('hold and try again');
+    expect(getRepeatPrompt('ta')).toContain('அழுத்திப் பிடித்து');
+    expect(getRepeatPrompt('hi')).toContain('दबाकर फिर से');
 
-    const strike1 = nextFailedCaptureState(0, false);
-    expect(strike1.consecutiveFailures).toBe(1);
-    expect(strike1.suggestHoldToTalk).toBe(false);
-
-    const strike2 = nextFailedCaptureState(strike1.consecutiveFailures, false);
-    expect(strike2.consecutiveFailures).toBe(2);
-    expect(strike2.suggestHoldToTalk).toBe(true);
-
-    const reset = nextFailedCaptureState(strike2.consecutiveFailures, true);
-    expect(reset.consecutiveFailures).toBe(0);
-    expect(reset.suggestHoldToTalk).toBe(false);
+    expect(getHoldHintPrompt('en')).toContain('Hold the mic');
+    expect(getHoldHintPrompt('ta')).toContain('மைக்கை');
+    expect(getHoldHintPrompt('hi')).toContain('माइक');
   });
 
   it('overwrites an already-captured field mid-flow and immediately re-ranks eligibility', () => {
@@ -82,4 +74,3 @@ describe('Wispr-Grade Voice Recovery, Mid-Flow Correction & CSC Operator Copy', 
     expect(cscText).toContain(`MISSING DOCUMENTS (${docs.length - 1}):`);
   });
 });
-

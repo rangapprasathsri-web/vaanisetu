@@ -523,11 +523,9 @@ export class CloudTurboVoiceProvider implements VoiceProvider {
         };
 
         recorder.start(200);
-        callbacks.onInterim(
-          callbacks.holdToTalk ? 'Listening… release when done' : 'Listening… speak naturally'
-        );
+        callbacks.onInterim('Listening… release to send');
 
-        // Web Audio VAD: skipped for auto-stop when holdToTalk is enabled (still drives live volume ring)
+        // Live volume metering + 20s safety max-hold cap (no VAD silence auto-stop)
         const AudioCtx =
           window.AudioContext ||
           (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -543,13 +541,8 @@ export class CloudTurboVoiceProvider implements VoiceProvider {
 
             const floatBuf = new Float32Array(analyser.fftSize);
             const byteBuf = new Uint8Array(analyser.fftSize);
-            const SPEECH_RMS_THRESHOLD = 0.025;
-            const SILENCE_HOLD_MS = 1600;
-            const NO_SPEECH_TIMEOUT_MS = 6000;
-            const MAX_RECORDING_MS = 15000;
-
+            const MAX_RECORDING_MS = 20000;
             const startedAt = performance.now();
-            let silenceStart: number | null = null;
 
             const tick = () => {
               if (cancelled || !this.mediaRecorder || this.mediaRecorder.state === 'inactive') {
@@ -571,33 +564,16 @@ export class CloudTurboVoiceProvider implements VoiceProvider {
               }
 
               const rms = Math.sqrt(sumSquares / analyser.fftSize);
+              if (rms >= 0.02) {
+                hasSpoken = true;
+              }
               const normalized = Math.min(1, rms * 8);
               callbacks.onVolume?.(normalized);
 
-              if (!callbacks.holdToTalk) {
-                const now = performance.now();
-                if (rms >= SPEECH_RMS_THRESHOLD) {
-                  hasSpoken = true;
-                  silenceStart = null;
-                } else if (hasSpoken) {
-                  if (silenceStart === null) {
-                    silenceStart = now;
-                  } else if (now - silenceStart >= SILENCE_HOLD_MS) {
-                    playMicCloseChime();
-                    this.stopListening();
-                    return;
-                  }
-                } else if (now - startedAt >= NO_SPEECH_TIMEOUT_MS) {
-                  playMicCloseChime();
-                  this.stopListening();
-                  return;
-                }
-
-                if (now - startedAt >= MAX_RECORDING_MS) {
-                  playMicCloseChime();
-                  this.stopListening();
-                  return;
-                }
+              if (performance.now() - startedAt >= MAX_RECORDING_MS) {
+                playMicCloseChime();
+                this.stopListening();
+                return;
               }
 
               this.vadRafId = window.requestAnimationFrame(tick);
@@ -605,7 +581,7 @@ export class CloudTurboVoiceProvider implements VoiceProvider {
 
             this.vadRafId = window.requestAnimationFrame(tick);
           } catch {
-            // If AudioContext fails, manual tap-to-stop remains available
+            // If AudioContext fails, pointer release still stops recording cleanly
           }
         }
       })
@@ -617,6 +593,7 @@ export class CloudTurboVoiceProvider implements VoiceProvider {
 
     return () => {
       manualStop = true;
+      playMicCloseChime();
       cleanupVad();
       this.stopListening();
     };

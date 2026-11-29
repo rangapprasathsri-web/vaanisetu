@@ -34,7 +34,8 @@ interface DocumentReadinessCardProps {
   isSpeaking: boolean;
   onAnswer: (answer: 'yes' | 'no') => void;
   onReplay: () => void;
-  onReplyByVoice: () => void;
+  onHoldStart: () => void;
+  onHoldEnd: () => void;
   onRestartCheck: () => void;
 }
 
@@ -51,7 +52,8 @@ export function DocumentReadinessCard({
   isSpeaking,
   onAnswer,
   onReplay,
-  onReplyByVoice,
+  onHoldStart,
+  onHoldEnd,
   onRestartCheck
 }: DocumentReadinessCardProps) {
   const [copied, setCopied] = useState(false);
@@ -130,15 +132,22 @@ export function DocumentReadinessCard({
 
             <button
               type="button"
-              onClick={onReplyByVoice}
-              className={`inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full px-5 py-2.5 text-sm font-bold transition ${
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+                onHoldStart();
+              }}
+              onPointerUp={onHoldEnd}
+              onPointerCancel={onHoldEnd}
+              onContextMenu={(e) => e.preventDefault()}
+              style={{ touchAction: 'none', WebkitTouchCallout: 'none', userSelect: 'none' }}
+              className={`inline-flex min-h-[44px] select-none touch-none items-center gap-2 whitespace-nowrap rounded-full px-5 py-2.5 text-sm font-bold transition ${
                 isListening
                   ? 'bg-[#141413] text-[#FAF8F4]'
                   : 'border border-[#E85D2A] bg-[#E85D2A]/10 text-[#E85D2A] hover:bg-[#E85D2A] hover:text-white'
               }`}
             >
               <Mic className="h-4 w-4" />
-              <span>{isListening ? 'Listening...' : 'Reply by Voice'}</span>
+              <span>{isListening ? 'Release to send' : 'Hold to reply'}</span>
             </button>
 
             <button

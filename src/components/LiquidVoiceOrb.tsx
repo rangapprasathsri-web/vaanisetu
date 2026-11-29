@@ -6,10 +6,8 @@ interface LiquidVoiceOrbProps {
   voiceState: VoiceState;
   speechSupported: boolean;
   micVolume?: number;
-  holdToTalk?: boolean;
-  onClick: () => void;
-  onHoldStart?: () => void;
-  onHoldEnd?: () => void;
+  onHoldStart: () => void;
+  onHoldEnd: () => void;
 }
 
 const EQUALIZER_BARS = [0.45, 0.95, 1.0, 0.75, 0.5];
@@ -18,8 +16,6 @@ export function LiquidVoiceOrb({
   voiceState,
   speechSupported,
   micVolume = 0,
-  holdToTalk = false,
-  onClick,
   onHoldStart,
   onHoldEnd
 }: LiquidVoiceOrbProps) {
@@ -83,27 +79,26 @@ export function LiquidVoiceOrb({
         }}
       />
 
-      {/* Liquid Morphing Voice Orb (w-28 h-28) */}
+      {/* Liquid Morphing Voice Orb (w-28 h-28, Hold-to-Speak) */}
       <motion.button
         type="button"
-        onClick={holdToTalk ? undefined : onClick}
-        onPointerDown={holdToTalk ? onHoldStart : undefined}
-        onPointerUp={holdToTalk ? onHoldEnd : undefined}
-        onPointerCancel={holdToTalk ? onHoldEnd : undefined}
-        onContextMenu={holdToTalk ? (e) => e.preventDefault() : undefined}
-        style={holdToTalk ? { touchAction: 'none' } : undefined}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          onHoldStart();
+        }}
+        onPointerUp={onHoldEnd}
+        onPointerCancel={onHoldEnd}
+        onContextMenu={(e) => e.preventDefault()}
+        style={{
+          touchAction: 'none',
+          WebkitTouchCallout: 'none',
+          WebkitUserSelect: 'none',
+          userSelect: 'none'
+        }}
         whileHover={prefersReduced ? undefined : { scale: 1.08 }}
         whileTap={prefersReduced ? undefined : { scale: 0.94 }}
-        aria-label={
-          holdToTalk
-            ? isListening
-              ? 'Release to send'
-              : 'Hold to speak'
-            : isListening
-              ? 'Stop listening'
-              : 'Tap to speak'
-        }
-        className="group relative z-10 flex h-28 w-28 cursor-pointer select-none items-center justify-center overflow-hidden rounded-full bg-[#E85D2A] shadow-[0_14px_38px_rgba(232,93,42,0.38)] ring-2 ring-white/80 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#E85D2A]/50"
+        aria-label={isListening ? 'Release to send' : 'Hold to speak'}
+        className="group relative z-10 flex h-28 w-28 cursor-pointer select-none touch-none items-center justify-center overflow-hidden rounded-full bg-[#E85D2A] shadow-[0_14px_38px_rgba(232,93,42,0.38)] ring-2 ring-white/80 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#E85D2A]/50"
       >
         {/* Counter-rotating blurred radial gradient blobs */}
         <motion.span

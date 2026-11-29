@@ -65,9 +65,9 @@ import {
 } from './utils/applicationSlip';
 import { parsePostResultVoiceCommand } from './utils/voiceCommands';
 import {
+  getHoldHintPrompt,
   getRepeatPrompt,
-  isMessyOrEmptyTranscript,
-  nextFailedCaptureState
+  isMessyOrEmptyTranscript
 } from './utils/voiceRecovery';
 import {
   LanguageCode,
@@ -167,9 +167,6 @@ export function App() {
   const [interimText, setInterimText] = useState('');
   const [micError, setMicError] = useState<string | null>(null);
   const [micVolume, setMicVolume] = useState(0);
-  const [holdToTalk, setHoldToTalk] = useState(false);
-  const [consecutiveFailures, setConsecutiveFailures] = useState(0);
-  const [suggestHoldToTalk, setSuggestHoldToTalk] = useState(false);
   const [speakingSchemeId, setSpeakingSchemeId] = useState<string | null>(null);
   const [customInput, setCustomInput] = useState('');
   const [followUpQuestion, setFollowUpQuestion] = useState<string | null>(null);
@@ -184,9 +181,8 @@ export function App() {
   );
 
   const abortMicRef = useRef<(() => void) | null>(null);
-  const autoListenTimerRef = useRef<number | null>(null);
-  const manualStoppedRef = useRef(false);
-  const startCaptureRef = useRef<(() => void) | null>(null);
+  const holdStartTimeRef = useRef<number>(0);
+  const ignoreCaptureRef = useRef(false);
   const languageRef = useRef<LanguageCode>(session.language);
 
   useEffect(() => {
@@ -268,16 +264,8 @@ export function App() {
     Boolean(session.profile.tradeType) ||
     Boolean(session.profile.sector);
 
-  const clearAutoListenTimer = useCallback(() => {
-    if (autoListenTimerRef.current !== null) {
-      window.clearTimeout(autoListenTimerRef.current);
-      autoListenTimerRef.current = null;
-    }
-  }, []);
-
   const speakAndUpdateState = useCallback(
-    (text: string, langCode: LanguageCode, enabled: boolean, autoListenAfter = false) => {
-      clearAutoListenTimer();
+    (text: string, langCode: LanguageCode, enabled: boolean) => {
       setSpeakingSchemeId(null);
       if (!enabled) {
         stopSpeaking();
@@ -289,18 +277,11 @@ export function App() {
         langCode,
         () => {
           setVoiceState((curr) => (curr === 'speaking' ? 'idle' : curr));
-          if (autoListenAfter && !manualStoppedRef.current && !holdToTalk) {
-            clearAutoListenTimer();
-            autoListenTimerRef.current = window.setTimeout(() => {
-              autoListenTimerRef.current = null;
-              startCaptureRef.current?.();
-            }, 250);
-          }
         },
         () => setVoiceState('speaking')
       );
     },
-    [clearAutoListenTimer, holdToTalk]
+    []
   );
 
   const handleDocAnswer = useCallback(
@@ -318,7 +299,7 @@ export function App() {
       if (nextIdx < topDocs.length) {
         setDocCheckIndex(nextIdx);
         const q = buildDocumentQuestion(topDocs[nextIdx].label, activeLang);
-        speakAndUpdateState(q, activeLang, session.ttsEnabled, true);
+        speakAndUpdateState(q, activeLang, session.ttsEnabled);
       } else {
         setDocCheckIndex(null);
         const summary = buildDocReadinessSummary(
@@ -328,7 +309,7 @@ export function App() {
           activeLang
         );
         setDocSummaryText(summary);
-        speakAndUpdateState(summary, activeLang, session.ttsEnabled, false);
+        speakAndUpdateState(summary, activeLang, session.ttsEnabled);
       }
     },
     [
@@ -344,25 +325,19 @@ export function App() {
   const handleRestartDocCheck = useCallback(() => {
     if (topDocs.length === 0) return;
     const activeLang = languageRef.current;
-    manualStoppedRef.current = false;
     setDocStatus({});
     setDocSummaryText(null);
     setDocCheckIndex(0);
     const q = buildDocumentQuestion(topDocs[0].label, activeLang);
-    speakAndUpdateState(q, activeLang, session.ttsEnabled, true);
+    speakAndUpdateState(q, activeLang, session.ttsEnabled);
   }, [session.ttsEnabled, speakAndUpdateState, topDocs]);
 
   const handleEmptyOrMessyCapture = useCallback(() => {
     const activeLang = languageRef.current;
-    const next = nextFailedCaptureState(consecutiveFailures, false);
-    setConsecutiveFailures(next.consecutiveFailures);
-    if (next.suggestHoldToTalk && !holdToTalk) {
-      setSuggestHoldToTalk(true);
-    }
     const repeatMsg = getRepeatPrompt(activeLang);
     setMicError(repeatMsg);
-    speakAndUpdateState(repeatMsg, activeLang, session.ttsEnabled, !holdToTalk);
-  }, [consecutiveFailures, holdToTalk, session.ttsEnabled, speakAndUpdateState]);
+    speakAndUpdateState(repeatMsg, activeLang, session.ttsEnabled);
+  }, [session.ttsEnabled, speakAndUpdateState]);
 
   const processUtterance = useCallback(
     (rawText: string, langTag?: string, confidenceRatio = 0.94) => {
@@ -373,8 +348,6 @@ export function App() {
         return;
       }
 
-      setConsecutiveFailures(0);
-      setSuggestHoldToTalk(false);
       setMicError(null);
 
       // Synchronously resolve & lock the effective language before any state/TTS calls
@@ -504,14 +477,9 @@ export function App() {
           if (shouldStartDocCheck) {
             setDocCheckIndex(0);
             const docQ = buildDocumentQuestion(nextDocs[0].label, spokenLangCode);
-            speakAndUpdateState(docQ, spokenLangCode, prev.ttsEnabled, true);
+            speakAndUpdateState(docQ, spokenLangCode, prev.ttsEnabled);
           } else {
-            speakAndUpdateState(
-              replyText,
-              spokenLangCode,
-              prev.ttsEnabled,
-              Boolean(nextFollowUpObj?.question)
-            );
+            speakAndUpdateState(replyText, spokenLangCode, prev.ttsEnabled);
           }
 
           const userEntry: TranscriptEntry = {
@@ -634,9 +602,9 @@ export function App() {
         if (shouldStartDocCheck) {
           setDocCheckIndex(0);
           const docQ = buildDocumentQuestion(nextDocs[0].label, spokenLangCode);
-          speakAndUpdateState(docQ, spokenLangCode, prev.ttsEnabled, true);
+          speakAndUpdateState(docQ, spokenLangCode, prev.ttsEnabled);
         } else {
-          speakAndUpdateState(replyText, spokenLangCode, prev.ttsEnabled, Boolean(nextFollowUp));
+          speakAndUpdateState(replyText, spokenLangCode, prev.ttsEnabled);
         }
 
         return {
@@ -655,9 +623,7 @@ export function App() {
   );
 
   const startCapture = useCallback(() => {
-    clearAutoListenTimer();
     if (voiceState === 'listening') {
-      manualStoppedRef.current = true;
       abortMicRef.current?.();
       abortMicRef.current = null;
       setMicVolume(0);
@@ -665,7 +631,7 @@ export function App() {
       return;
     }
 
-    manualStoppedRef.current = false;
+    ignoreCaptureRef.current = false;
     setSpeakingSchemeId(null);
     stopSpeaking();
     activeVoiceProvider.stopSpeaking();
@@ -676,12 +642,16 @@ export function App() {
 
     abortMicRef.current = activeVoiceProvider.startListening({
       lang: locale.meta.speechLang,
-      holdToTalk,
+      holdToTalk: true,
       onInterim: (text) => setInterimText(text),
       onVolume: (vol) => setMicVolume(vol),
       onFinal: (finalText, confidence, detectedLang) => {
         abortMicRef.current = null;
         setMicVolume(0);
+        if (ignoreCaptureRef.current) {
+          ignoreCaptureRef.current = false;
+          return;
+        }
         processUtterance(
           finalText,
           detectedLang || detectTranscriptLanguage(finalText),
@@ -693,6 +663,10 @@ export function App() {
         abortMicRef.current = null;
         setMicVolume(0);
         setVoiceState('idle');
+        if (ignoreCaptureRef.current) {
+          ignoreCaptureRef.current = false;
+          return;
+        }
         if (reason === '__EMPTY_CAPTURE__') {
           handleEmptyOrMessyCapture();
         } else {
@@ -706,35 +680,39 @@ export function App() {
       }
     });
   }, [
-    clearAutoListenTimer,
     voiceState,
     useCloudPrimary,
     activeVoiceProvider,
     locale.meta.speechLang,
-    holdToTalk,
     handleEmptyOrMessyCapture,
     processUtterance
   ]);
 
   const handleHoldStart = useCallback(() => {
     if (voiceState !== 'listening') {
+      holdStartTimeRef.current = Date.now();
       startCapture();
     }
   }, [startCapture, voiceState]);
 
   const handleHoldEnd = useCallback(() => {
     if (voiceState === 'listening') {
+      const heldMs = Date.now() - holdStartTimeRef.current;
+      if (heldMs < 250) {
+        ignoreCaptureRef.current = true;
+        abortMicRef.current?.();
+        abortMicRef.current = null;
+        setMicVolume(0);
+        setVoiceState('idle');
+        setMicError(getHoldHintPrompt(languageRef.current));
+        return;
+      }
       startCapture();
     }
   }, [startCapture, voiceState]);
 
-  useEffect(() => {
-    startCaptureRef.current = startCapture;
-  }, [startCapture]);
-
   const handleToggleReadAloud = useCallback(
     (evaluation: SchemeEvaluation, langOverride?: LanguageCode) => {
-      clearAutoListenTimer();
       const activeLang = langOverride || languageRef.current;
       const { scheme } = evaluation;
       if (speakingSchemeId === scheme.id) {
@@ -762,12 +740,11 @@ export function App() {
         }
       );
     },
-    [clearAutoListenTimer, speakingSchemeId]
+    [speakingSchemeId]
   );
 
   const speakSchemeHowToApply = useCallback(
     (evaluation: SchemeEvaluation, langOverride?: LanguageCode) => {
-      clearAutoListenTimer();
       const activeLang = langOverride || languageRef.current;
       const { scheme } = evaluation;
       const text = buildHowToApplySpeech(scheme, activeLang);
@@ -784,7 +761,7 @@ export function App() {
         }
       );
     },
-    [clearAutoListenTimer]
+    []
   );
 
   const handleSampleChip = useCallback(
@@ -804,16 +781,12 @@ export function App() {
   }, [activeCategory, processUtterance]);
 
   const handleStartOver = useCallback(() => {
-    clearAutoListenTimer();
     languageRef.current = 'en';
-    manualStoppedRef.current = true;
     setSpeakingSchemeId(null);
     stopSpeaking();
     abortMicRef.current?.();
     abortMicRef.current = null;
     setMicVolume(0);
-    setConsecutiveFailures(0);
-    setSuggestHoldToTalk(false);
     setVoiceState('idle');
     setInterimText('');
     setMicError(null);
@@ -1001,61 +974,30 @@ export function App() {
                           Voice-first access to Indian government &amp; civic services — in your language, even offline.
                         </p>
 
-                        {/* Liquid Morphing Voice Orb */}
+                        {/* Liquid Morphing Voice Orb (Hold-to-Speak) */}
                         <LiquidVoiceOrb
                           voiceState={voiceState}
                           speechSupported={speechSupported}
                           micVolume={micVolume}
-                          holdToTalk={holdToTalk}
-                          onClick={startCapture}
                           onHoldStart={handleHoldStart}
                           onHoldEnd={handleHoldEnd}
                         />
 
-                        {/* Read-Only Auto-Detect Status + Subtle Hands-Free / Hold-to-Talk Toggle */}
-                        <div className="mt-6 flex flex-col items-center gap-2.5">
+                        {/* Single Clean Hold-to-Speak Helper Line */}
+                        <div className="mt-6 flex flex-col items-center">
                           <p className="font-mono text-[11px] font-medium text-[#57534E]">
-                            Auto-detects Tamil, Hindi &amp; English
+                            {isListening
+                              ? session.language === 'ta'
+                                ? 'கேட்கிறது… அனுப்ப விரலை விடவும்'
+                                : session.language === 'hi'
+                                  ? 'सुन रहा है… भेजने के लिए छोड़ें'
+                                  : 'Listening… release to send'
+                              : session.language === 'ta'
+                                ? 'பேச அழுத்திப் பிடிக்கவும் • தமிழ், இந்தி & ஆங்கிலம் தானாக அறியப்படும்'
+                                : session.language === 'hi'
+                                  ? 'बोलने के लिए दबाकर रखें • तमिल, हिंदी और अंग्रेज़ी स्वतः पहचान'
+                                  : 'Hold to speak • Auto-detects Tamil, Hindi & English'}
                           </p>
-
-                          <div
-                            role="group"
-                            aria-label="Voice capture mode"
-                            className="inline-flex items-center rounded-full border border-[#141413]/10 bg-white/60 p-0.5 backdrop-blur-md"
-                          >
-                            <button
-                              type="button"
-                              onClick={() => setHoldToTalk(false)}
-                              aria-pressed={!holdToTalk}
-                              className={`whitespace-nowrap rounded-full px-3 py-1 font-mono text-[10.5px] font-semibold transition ${
-                                !holdToTalk
-                                  ? 'bg-[#141413] text-[#FAF8F4]'
-                                  : 'text-[#57534E] hover:text-[#141413]'
-                              }`}
-                            >
-                              {session.language === 'ta'
-                                ? 'தானியங்கி'
-                                : session.language === 'hi'
-                                  ? 'हैंड्स-फ़्री'
-                                  : 'Hands-Free'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setHoldToTalk(true)}
-                              aria-pressed={holdToTalk}
-                              className={`whitespace-nowrap rounded-full px-3 py-1 font-mono text-[10.5px] font-semibold transition ${
-                                holdToTalk
-                                  ? 'bg-[#141413] text-[#FAF8F4]'
-                                  : 'text-[#57534E] hover:text-[#141413]'
-                              }`}
-                            >
-                              {session.language === 'ta'
-                                ? 'அழுத்திப் பேசு'
-                                : session.language === 'hi'
-                                  ? 'दबाकर बोलें'
-                                  : 'Hold to Talk'}
-                            </button>
-                          </div>
                         </div>
 
                         {(interimText || micError) && (
@@ -1064,22 +1006,6 @@ export function App() {
                               <p className="text-[#9A3311]">{micError}</p>
                             ) : (
                               <p>“{renderFillerAnnotatedText(interimText)}”</p>
-                            )}
-                            {suggestHoldToTalk && !holdToTalk && (
-                              <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-[#C87A14]/35 bg-[#C87A14]/10 px-3 py-1 text-[11px] text-[#7A4707]">
-                                <span>Noisy background?</span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setHoldToTalk(true);
-                                    setSuggestHoldToTalk(false);
-                                    setMicError(null);
-                                  }}
-                                  className="font-bold underline underline-offset-2 hover:text-[#141413]"
-                                >
-                                  Switch to Hold to Talk
-                                </button>
-                              </div>
                             )}
                           </div>
                         )}
@@ -1161,14 +1087,21 @@ export function App() {
                           <div className="flex flex-wrap items-center gap-2">
                             <button
                               type="button"
-                              onClick={startCapture}
-                              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-bold transition ${isListening
+                              onPointerDown={(e) => {
+                                e.currentTarget.setPointerCapture?.(e.pointerId);
+                                handleHoldStart();
+                              }}
+                              onPointerUp={handleHoldEnd}
+                              onPointerCancel={handleHoldEnd}
+                              onContextMenu={(e) => e.preventDefault()}
+                              style={{ touchAction: 'none', WebkitTouchCallout: 'none', userSelect: 'none' }}
+                              className={`inline-flex select-none touch-none items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-bold transition ${isListening
                                 ? 'bg-[#141413] text-[#FAF8F4]'
                                 : 'bg-[#E85D2A] text-white hover:bg-[#d24f20]'
                                 }`}
                             >
                               <Mic className="h-3.5 w-3.5" />
-                              <span>{isListening ? 'Done Speaking' : 'Speak more'}</span>
+                              <span>{isListening ? 'Release to send' : 'Hold to speak'}</span>
                             </button>
 
                             <button
@@ -1185,22 +1118,6 @@ export function App() {
                         {micError && (
                           <div className="mt-3 space-y-2" role="status">
                             <p className="text-xs font-medium text-[#9A3311]">{micError}</p>
-                            {suggestHoldToTalk && !holdToTalk && (
-                              <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-[#C87A14]/35 bg-[#C87A14]/10 px-3 py-1 text-[11px] text-[#7A4707]">
-                                <span>Noisy background?</span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setHoldToTalk(true);
-                                    setSuggestHoldToTalk(false);
-                                    setMicError(null);
-                                  }}
-                                  className="font-bold underline underline-offset-2 hover:text-[#141413]"
-                                >
-                                  Switch to Hold to Talk
-                                </button>
-                              </div>
-                            )}
                           </div>
                         )}
 
@@ -1291,11 +1208,18 @@ export function App() {
                     <div className="flex flex-wrap items-center gap-3 pt-1">
                       <button
                         type="button"
-                        onClick={startCapture}
-                        className="inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full bg-[#E85D2A] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#d24f20]"
+                        onPointerDown={(e) => {
+                          e.currentTarget.setPointerCapture?.(e.pointerId);
+                          handleHoldStart();
+                        }}
+                        onPointerUp={handleHoldEnd}
+                        onPointerCancel={handleHoldEnd}
+                        onContextMenu={(e) => e.preventDefault()}
+                        style={{ touchAction: 'none', WebkitTouchCallout: 'none', userSelect: 'none' }}
+                        className="inline-flex min-h-[44px] select-none touch-none items-center gap-2 whitespace-nowrap rounded-full bg-[#E85D2A] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#d24f20]"
                       >
                         <Mic className="h-4 w-4" />
-                        <span>{isListening ? 'Done Speaking' : 'Reply by Voice'}</span>
+                        <span>{isListening ? 'Release to send' : 'Hold to reply'}</span>
                       </button>
 
                       <button
@@ -1334,12 +1258,13 @@ export function App() {
                               topDocs[docCheckIndex].label,
                               session.language
                             );
-                            speakAndUpdateState(q, session.language, true, true);
+                            speakAndUpdateState(q, session.language, true);
                           } else if (docSummaryText) {
-                            speakAndUpdateState(docSummaryText, session.language, true, false);
+                            speakAndUpdateState(docSummaryText, session.language, true);
                           }
                         }}
-                        onReplyByVoice={startCapture}
+                        onHoldStart={handleHoldStart}
+                        onHoldEnd={handleHoldEnd}
                         onRestartCheck={handleRestartDocCheck}
                       />
 
