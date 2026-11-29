@@ -12,11 +12,14 @@ import {
 } from 'lucide-react';
 import { formatInr } from '../engine/eligibilityEngine';
 import { SchemeEvaluation } from '../types';
+import { computeSchemeDocReadiness, DocCheckStatus } from '../utils/documentChecklist';
 
 interface ScholarshipResultsProps {
   evaluations: SchemeEvaluation[];
   speakingSchemeId?: string | null;
   onToggleReadAloud?: (evaluation: SchemeEvaluation) => void;
+  docStatus?: Record<string, DocCheckStatus>;
+  topSchemeIds?: string[];
 }
 
 const listVariants: Variants = {
@@ -39,7 +42,9 @@ const cardVariants: Variants = {
 export function ScholarshipResults({
   evaluations,
   speakingSchemeId = null,
-  onToggleReadAloud
+  onToggleReadAloud,
+  docStatus,
+  topSchemeIds
 }: ScholarshipResultsProps) {
   if (evaluations.length === 0) return null;
 
@@ -90,6 +95,9 @@ export function ScholarshipResults({
           const isEligible = status === 'eligible';
           const isAlmost = status === 'almost_eligible';
           const isIneligible = status === 'ineligible';
+          const isTopMatched = !topSchemeIds || topSchemeIds.includes(scheme.id);
+          const readiness =
+            docStatus && isTopMatched ? computeSchemeDocReadiness(scheme, docStatus) : null;
 
           return (
             <motion.article
@@ -138,6 +146,20 @@ export function ScholarshipResults({
                     <span className="font-mono text-[11px] text-[#57534E]">
                       {scheme.provider}
                     </span>
+
+                    {readiness && (
+                      <span
+                        className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold ${
+                          readiness.isReady
+                            ? 'bg-[#157A54]/12 text-[#157A54]'
+                            : 'bg-[#C87A14]/15 text-[#9A5B0B]'
+                        }`}
+                      >
+                        {readiness.isReady
+                          ? 'Ready to Apply'
+                          : `${readiness.missingCount} Doc${readiness.missingCount > 1 ? 's' : ''} Needed`}
+                      </span>
+                    )}
                   </div>
 
                   <h3 className="text-base font-bold leading-snug text-[#141413]">

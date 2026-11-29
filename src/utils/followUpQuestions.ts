@@ -313,3 +313,23 @@ export function buildNextFollowUpQuestion(params: {
     pendingLowConfSlot: null
   };
 }
+
+const DOC_CHECK_TEMPLATES: Partial<Record<LanguageCode, (doc: string) => string>> = {
+  en: (d) => `To apply for your top 3 schemes, do you have your ${d} ready? Say Yes or No.`,
+  ta: (d) => `உங்கள் சிறந்த 3 திட்டங்களுக்கு விண்ணப்பிக்க, ${d} தயாராக உள்ளதா? ஆமாம் அல்லது இல்லை என்று சொல்லுங்கள்.`,
+  hi: (d) => `आपकी टॉप 3 योजनाओं के लिए आवेदन करने हेतु, क्या आपके पास ${d} तैयार है? हाँ या नहीं बोलें।`,
+  te: (d) => `మీ టాప్ 3 పథకాలకు దరఖాస్తు చేయడానికి, మీ వద్ద ${d} సిద్ధంగా ఉందా? అవును లేదా కాదు అని చెప్పండి.`,
+  ml: (d) => `നിങ്ങളുടെ മികച്ച 3 പദ്ധതികൾക്ക് അപേക്ഷിക്കാൻ, ${d} തയ്യാറാണോ? അതെ അല്ലെങ്കിൽ അല്ല എന്ന് പറയുക.`,
+  kn: (d) => `ನಿಮ್ಮ ಪ್ರಮುಖ 3 ಯೋಜನೆಗಳಿಗೆ ಅರ್ಜಿ ಸಲ್ಲಿಸಲು, ನಿಮ್ಮ ಬಳಿ ${d} ಸಿದ್ಧವಿದೆಯೇ? ಹೌದು ಅಥವಾ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.`,
+  mr: (d) => `तुमच्या प्रमुख 3 योजनांसाठी अर्ज करण्यासाठी, तुमच्याकडे ${d} तयार आहे का? होय किंवा नाही म्हणा.`,
+  bn: (d) => `আপনার সেরা ৩টি প্রকল্পে আবেদন করার জন্য, আপনার কাছে কি ${d} তৈরি আছে? হ্যাঁ বা না বলুন।`,
+  gu: (d) => `તમારી ટોચની 3 યોજનાઓ માટે અરજી કરવા, શું તમારી પાસે ${d} તૈયાર છે? હા અથવા ના બોલો.`,
+  pa: (d) => `ਤੁਹਾਡੀਆਂ ਸਿਖਰਲੀਆਂ 3 ਸਕੀਮਾਂ ਲਈ ਅਰਜ਼ੀ ਦੇਣ ਵਾਸਤੇ, ਕੀ ਤੁਹਾਡੇ ਕੋਲ ${d} ਤਿਆਰ ਹੈ? ਹਾਂ ਜਾਂ ਨਹੀਂ ਬੋਲੋ।`,
+  ur: (d) => `اپنی سرفہرست 3 اسکیموں کے لیے درخواست دینے کے لیے، کیا آپ کے پاس ${d} تیار ہے؟ ہاں یا نہیں بولیں۔`
+};
+
+/** Builds a concise spoken question asking if the citizen has a specific document ready. */
+export function buildDocumentQuestion(docLabel: string, lang: LanguageCode): string {
+  const tpl = DOC_CHECK_TEMPLATES[lang] || DOC_CHECK_TEMPLATES.en!;
+  return tpl(docLabel);
+}

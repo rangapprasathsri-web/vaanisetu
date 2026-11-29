@@ -8,6 +8,7 @@ import {
   VolumeX
 } from 'lucide-react';
 import { AcousticWaveCanvas } from './components/AcousticWaveCanvas';
+import { DocumentReadinessCard } from './components/DocumentReadinessCard';
 import { Header, LocalAuthUser } from './components/Header';
 import { LandingPage } from './components/LandingPage';
 import { LiquidVoiceOrb } from './components/LiquidVoiceOrb';
@@ -44,9 +45,17 @@ import {
   stopSpeaking
 } from './utils/speakText';
 import {
+  buildDocumentQuestion,
   buildNextFollowUpQuestion,
   isAffirmativeReply
 } from './utils/followUpQuestions';
+import {
+  buildDocReadinessSummary,
+  DocCheckStatus,
+  extractTopDocuments,
+  getTopMatchedSchemes,
+  parseDocYesNoReply
+} from './utils/documentChecklist';
 import {
   LanguageCode,
   SchemeEvaluation,
@@ -150,6 +159,9 @@ export function App() {
   const [followUpQuestion, setFollowUpQuestion] = useState<string | null>(null);
   const [followUpLang, setFollowUpLang] = useState<LanguageCode>('en');
   const [pendingLowConfSlot, setPendingLowConfSlot] = useState<SlotKey | null>(null);
+  const [docStatus, setDocStatus] = useState<Record<string, DocCheckStatus>>({});
+  const [docCheckIndex, setDocCheckIndex] = useState<number | null>(null);
+  const [docSummaryText, setDocSummaryText] = useState<string | null>(null);
   const [authUser, setAuthUser] = useState<LocalAuthUser | null>(() => loadSavedAuthUser());
   const [view, setView] = useState<'landing' | 'login' | 'dashboard'>(() =>
     loadSavedAuthUser() ? 'dashboard' : 'landing'
@@ -215,6 +227,13 @@ export function App() {
     [session.profile, activeCategory]
   );
 
+  const topMatchedSchemes = useMemo(
+    () => getTopMatchedSchemes(evaluations, 3),
+    [evaluations]
+  );
+
+  const topDocs = useMemo(() => extractTopDocuments(evaluations, 5), [evaluations]);
+
   const latestUserEntry = useMemo(
     () => [...session.transcript].reverse().find((e) => e.speaker === 'user'),
     [session.transcript]
@@ -263,6 +282,54 @@ export function App() {
     [clearAutoListenTimer]
   );
 
+  const handleDocAnswer = useCallback(
+    (answer: 'yes' | 'no') => {
+      if (docCheckIndex === null || !topDocs[docCheckIndex]) return;
+      const currentDoc = topDocs[docCheckIndex];
+      const nextStatus: Record<string, DocCheckStatus> = {
+        ...docStatus,
+        [currentDoc.key]: answer === 'yes' ? 'ready' : 'missing'
+      };
+      setDocStatus(nextStatus);
+
+      const nextIdx = docCheckIndex + 1;
+      if (nextIdx < topDocs.length) {
+        setDocCheckIndex(nextIdx);
+        const q = buildDocumentQuestion(topDocs[nextIdx].label, session.language);
+        speakAndUpdateState(q, session.language, session.ttsEnabled, true);
+      } else {
+        setDocCheckIndex(null);
+        const summary = buildDocReadinessSummary(
+          topMatchedSchemes,
+          topDocs,
+          nextStatus,
+          session.language
+        );
+        setDocSummaryText(summary);
+        speakAndUpdateState(summary, session.language, session.ttsEnabled, false);
+      }
+    },
+    [
+      docCheckIndex,
+      docStatus,
+      session.language,
+      session.ttsEnabled,
+      speakAndUpdateState,
+      topDocs,
+      topMatchedSchemes
+    ]
+  );
+
+  const handleRestartDocCheck = useCallback(() => {
+    if (topDocs.length === 0) return;
+    manualStoppedRef.current = false;
+    setDocStatus({});
+    setDocSummaryText(null);
+    setDocCheckIndex(0);
+    const q = buildDocumentQuestion(topDocs[0].label, session.language);
+    speakAndUpdateState(q, session.language, session.ttsEnabled, true);
+  }, [session.language, session.ttsEnabled, speakAndUpdateState, topDocs]);
+
   const processUtterance = useCallback(
     (rawText: string, langTag?: string, confidenceRatio = 0.94) => {
       const text = normalizeSpeechTranscript(rawText);
@@ -271,6 +338,27 @@ export function App() {
       const resolvedLang = langTag || detectTranscriptLanguage(text);
       const confPercent = Math.round(confidenceRatio * 100);
       setInterimText('');
+
+      if (docCheckIndex !== null && topDocs[docCheckIndex]) {
+        const docReply = parseDocYesNoReply(text);
+        if (docReply !== null) {
+          const userEntry: TranscriptEntry = {
+            id: `u-${Date.now()}`,
+            speaker: 'user',
+            text,
+            timestamp: Date.now(),
+            langTag: resolvedLang,
+            extractedSlots: [],
+            confidence: confPercent
+          };
+          setSession((prev) => ({
+            ...prev,
+            transcript: [...prev.transcript, userEntry]
+          }));
+          handleDocAnswer(docReply);
+          return;
+        }
+      }
 
       setSession((prev) => {
         const activeLocale = getLocalePack(prev.language);
@@ -312,12 +400,25 @@ export function App() {
           setPendingLowConfSlot(nextFollowUpObj?.pendingLowConfSlot ?? null);
           setFollowUpQuestion(nextFollowUpObj?.question ?? null);
           setFollowUpLang(spokenLangCode);
-          speakAndUpdateState(
-            replyText,
-            spokenLangCode,
-            prev.ttsEnabled,
-            Boolean(nextFollowUpObj?.question)
-          );
+          const nextDocs = extractTopDocuments(nextEvals, 5);
+          const shouldStartDocCheck =
+            !nextFollowUpObj?.question &&
+            nextDocs.length > 0 &&
+            Object.keys(docStatus).length === 0 &&
+            docCheckIndex === null;
+
+          if (shouldStartDocCheck) {
+            setDocCheckIndex(0);
+            const docQ = buildDocumentQuestion(nextDocs[0].label, spokenLangCode);
+            speakAndUpdateState(docQ, spokenLangCode, prev.ttsEnabled, true);
+          } else {
+            speakAndUpdateState(
+              replyText,
+              spokenLangCode,
+              prev.ttsEnabled,
+              Boolean(nextFollowUpObj?.question)
+            );
+          }
 
           const userEntry: TranscriptEntry = {
             id: `u-${Date.now()}`,
@@ -348,6 +449,9 @@ export function App() {
           setPendingLowConfSlot(null);
           setFollowUpQuestion(null);
           setFollowUpLang('en');
+          setDocStatus({});
+          setDocCheckIndex(null);
+          setDocSummaryText(null);
           setVoiceState('idle');
           return {
             ...prev,
@@ -411,6 +515,13 @@ export function App() {
             ? `Found ${eligibleCount} eligible scheme${eligibleCount > 1 ? 's' : ''} under ${CATEGORY_LABELS[nextCategory]}.`
             : activeLocale.prompts.askConfirm);
 
+        const nextDocs = extractTopDocuments(nextEvals, 5);
+        const shouldStartDocCheck =
+          !nextFollowUp &&
+          nextDocs.length > 0 &&
+          Object.keys(docStatus).length === 0 &&
+          docCheckIndex === null;
+
         setPendingLowConfSlot(nextFollowUpObj?.pendingLowConfSlot ?? null);
         setFollowUpQuestion(nextFollowUp);
         setFollowUpLang(spokenLangCode);
@@ -425,7 +536,13 @@ export function App() {
           confidence: confPercent
         };
 
-        speakAndUpdateState(replyText, spokenLangCode, prev.ttsEnabled, Boolean(nextFollowUp));
+        if (shouldStartDocCheck) {
+          setDocCheckIndex(0);
+          const docQ = buildDocumentQuestion(nextDocs[0].label, spokenLangCode);
+          speakAndUpdateState(docQ, spokenLangCode, prev.ttsEnabled, true);
+        } else {
+          speakAndUpdateState(replyText, spokenLangCode, prev.ttsEnabled, Boolean(nextFollowUp));
+        }
 
         return {
           ...prev,
@@ -439,7 +556,7 @@ export function App() {
         };
       });
     },
-    [speakAndUpdateState]
+    [docCheckIndex, docStatus, handleDocAnswer, speakAndUpdateState, topDocs]
   );
 
   const startCapture = useCallback(() => {
@@ -559,6 +676,9 @@ export function App() {
     setPendingLowConfSlot(null);
     setFollowUpQuestion(null);
     setFollowUpLang('en');
+    setDocStatus({});
+    setDocCheckIndex(null);
+    setDocSummaryText(null);
     setSession((prev) => ({
       ...prev,
       language: 'en',
@@ -961,11 +1081,42 @@ export function App() {
                 </section>
               )}
 
+                      {/* Voice-First Document Readiness Check & Summary */}
+                      <DocumentReadinessCard
+                        docs={topDocs}
+                        docStatus={docStatus}
+                        currentDocIndex={docCheckIndex}
+                        questionText={
+                          docCheckIndex !== null && topDocs[docCheckIndex]
+                            ? buildDocumentQuestion(topDocs[docCheckIndex].label, session.language)
+                            : null
+                        }
+                        summaryText={docSummaryText}
+                        isListening={isListening}
+                        isSpeaking={voiceState === 'speaking'}
+                        onAnswer={handleDocAnswer}
+                        onReplay={() => {
+                          if (docCheckIndex !== null && topDocs[docCheckIndex]) {
+                            const q = buildDocumentQuestion(
+                              topDocs[docCheckIndex].label,
+                              session.language
+                            );
+                            speakAndUpdateState(q, session.language, true, true);
+                          } else if (docSummaryText) {
+                            speakAndUpdateState(docSummaryText, session.language, true, false);
+                          }
+                        }}
+                        onReplyByVoice={startCapture}
+                        onRestartCheck={handleRestartDocCheck}
+                      />
+
                       {/* Zero-Hallucination Eligibility Audit List */}
                       <ScholarshipResults
                         evaluations={evaluations}
                         speakingSchemeId={speakingSchemeId}
                         onToggleReadAloud={handleToggleReadAloud}
+                        docStatus={docStatus}
+                        topSchemeIds={topMatchedSchemes.map((e) => e.scheme.id)}
                       />
 
                       {/* Verified Civic Pass Card */}
