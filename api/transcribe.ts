@@ -84,7 +84,7 @@ export async function POST(request: Request): Promise<Response> {
         const sarvamForm = new FormData();
         sarvamForm.append('file', audioBlob, 'utterance.webm');
         sarvamForm.append('model', 'saaras:v4');
-        sarvamForm.append('mode', 'transcribe');
+        sarvamForm.append('mode', 'codemix');
         sarvamForm.append('language_code', 'unknown');
 
         const sarvamRes = await fetch('https://api.sarvam.ai/speech-to-text', {
@@ -107,11 +107,16 @@ export async function POST(request: Request): Promise<Response> {
             text: (sarvamData.transcript || sarvamData.text || '').trim(),
             language: lang,
             detectedLanguage: lang,
+            raw_language_code: sarvamData.language_code || null,
+            provider: 'sarvam',
             engine: 'sarvam'
           });
+        } else {
+          const errBody = await sarvamRes.text().catch(() => '');
+          console.error('[api/transcribe] Sarvam error:', sarvamRes.status, errBody);
         }
-      } catch {
-        // Silently fall through to LOCAL_ASR_URL or Groq Whisper
+      } catch (err) {
+        console.error('[api/transcribe] Sarvam request failed:', err);
       }
     }
 
@@ -168,6 +173,8 @@ export async function POST(request: Request): Promise<Response> {
       });
 
       if (!res.ok) {
+        const errBody = await res.text().catch(() => '');
+        console.error('[api/transcribe] Groq error:', res.status, errBody);
         return Response.json({ fallback: true }, { status: 502 });
       }
 
@@ -177,6 +184,8 @@ export async function POST(request: Request): Promise<Response> {
         text: (data.text || '').trim(),
         language: lang,
         detectedLanguage: lang,
+        raw_language_code: data.language || null,
+        provider: 'groq',
         engine: 'groq-turbo'
       });
     }
