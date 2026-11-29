@@ -5,18 +5,37 @@ import { VoiceState } from '../types';
 interface LiquidVoiceOrbProps {
   voiceState: VoiceState;
   speechSupported: boolean;
+  micVolume?: number;
   onClick: () => void;
 }
 
 const EQUALIZER_BARS = [0.45, 0.95, 1.0, 0.75, 0.5];
 
-export function LiquidVoiceOrb({ voiceState, speechSupported, onClick }: LiquidVoiceOrbProps) {
+export function LiquidVoiceOrb({
+  voiceState,
+  speechSupported,
+  micVolume = 0,
+  onClick
+}: LiquidVoiceOrbProps) {
   const prefersReduced = useReducedMotion();
   const isListening = voiceState === 'listening';
   const isActive = isListening || voiceState === 'speaking' || voiceState === 'processing';
+  const clampedVol = Math.max(0, Math.min(1, micVolume));
 
   return (
     <div className="relative mt-9 flex items-center justify-center">
+      {/* Live Volume-Reactive Ring */}
+      {isListening && !prefersReduced && (
+        <span
+          aria-hidden="true"
+          style={{
+            transform: `scale(${1 + clampedVol * 0.48})`,
+            opacity: 0.25 + clampedVol * 0.65,
+            boxShadow: `0 0 ${16 + clampedVol * 32}px rgba(232, 93, 42, ${0.28 + clampedVol * 0.5})`
+          }}
+          className="pointer-events-none absolute h-28 w-28 rounded-full border-2 border-[#E85D2A] transition-transform duration-75 will-change-transform"
+        />
+      )}
       {/* Concentric Orbital Ring 1 */}
       <motion.span
         aria-hidden="true"

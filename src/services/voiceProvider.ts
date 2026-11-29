@@ -1,3 +1,5 @@
+import { playMicCloseChime, playMicOpenChime } from '../utils/earcons';
+
 export type VoiceEngineKind = 'streaming' | 'cloud-turbo';
 
 export interface VoiceListenCallbacks {
@@ -7,6 +9,7 @@ export interface VoiceListenCallbacks {
   onError: (reason: string) => void;
   onEnd: () => void;
   onFallbackToLocal?: () => void;
+  onVolume?: (normalizedVolume: number) => void;
 }
 
 export function detectTranscriptLanguage(text: string): string {
@@ -227,6 +230,8 @@ export class StreamingVoiceProvider implements VoiceProvider {
       return () => { };
     }
 
+    playMicOpenChime();
+
     const isAndroid =
       typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
 
@@ -395,6 +400,8 @@ export class CloudTurboVoiceProvider implements VoiceProvider {
 
   private mediaRecorder: MediaRecorder | null = null;
   private mediaStream: MediaStream | null = null;
+  private audioContext: AudioContext | null = null;
+  private vadRafId: number | null = null;
 
   isSupported(): boolean {
     return (
@@ -414,6 +421,20 @@ export class CloudTurboVoiceProvider implements VoiceProvider {
 
     const chunks: BlobPart[] = [];
     let cancelled = false;
+    let hasSpoken = false;
+    let manualStop = false;
+
+    const cleanupVad = () => {
+      if (this.vadRafId !== null && typeof window !== 'undefined') {
+        window.cancelAnimationFrame(this.vadRafId);
+        this.vadRafId = null;
+      }
+      if (this.audioContext) {
+        this.audioContext.close().catch(() => {});
+        this.audioContext = null;
+      }
+      callbacks.onVolume?.(0);
+    };
 
     navigator.mediaDevices
       .getUserMedia({ audio: true })
@@ -426,14 +447,18 @@ export class CloudTurboVoiceProvider implements VoiceProvider {
         const recorder = new MediaRecorder(stream);
         this.mediaRecorder = recorder;
 
+        playMicOpenChime();
+
         recorder.ondataavailable = (e) => {
           if (e.data && e.data.size > 0) chunks.push(e.data);
         };
 
         recorder.onstop = async () => {
+          cleanupVad();
           this.releaseStream();
           this.mediaRecorder = null;
-          if (chunks.length === 0) {
+
+          if (cancelled || (!hasSpoken && !manualStop) || chunks.length === 0) {
             callbacks.onEnd();
             return;
           }
@@ -490,15 +515,97 @@ export class CloudTurboVoiceProvider implements VoiceProvider {
         };
 
         recorder.start(200);
-        callbacks.onInterim('Recording… tap Done Speaking when finished.');
+        callbacks.onInterim('Listening… speak naturally');
+
+        // Web Audio VAD: 1.6s post-speech silence auto-stop, 6s no-speech timeout, 15s max cap
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+
+        if (AudioCtx) {
+          try {
+            const audioCtx = new AudioCtx();
+            this.audioContext = audioCtx;
+            const source = audioCtx.createMediaStreamSource(stream);
+            const analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 512;
+            source.connect(analyser);
+
+            const floatBuf = new Float32Array(analyser.fftSize);
+            const byteBuf = new Uint8Array(analyser.fftSize);
+            const SPEECH_RMS_THRESHOLD = 0.025;
+            const SILENCE_HOLD_MS = 1600;
+            const NO_SPEECH_TIMEOUT_MS = 6000;
+            const MAX_RECORDING_MS = 15000;
+
+            const startedAt = performance.now();
+            let silenceStart: number | null = null;
+
+            const tick = () => {
+              if (cancelled || !this.mediaRecorder || this.mediaRecorder.state === 'inactive') {
+                return;
+              }
+
+              let sumSquares = 0;
+              if (typeof analyser.getFloatTimeDomainData === 'function') {
+                analyser.getFloatTimeDomainData(floatBuf);
+                for (let i = 0; i < floatBuf.length; i++) {
+                  sumSquares += floatBuf[i] * floatBuf[i];
+                }
+              } else {
+                analyser.getByteTimeDomainData(byteBuf);
+                for (let i = 0; i < byteBuf.length; i++) {
+                  const v = (byteBuf[i] - 128) / 128;
+                  sumSquares += v * v;
+                }
+              }
+
+              const rms = Math.sqrt(sumSquares / analyser.fftSize);
+              const normalized = Math.min(1, rms * 8);
+              callbacks.onVolume?.(normalized);
+
+              const now = performance.now();
+              if (rms >= SPEECH_RMS_THRESHOLD) {
+                hasSpoken = true;
+                silenceStart = null;
+              } else if (hasSpoken) {
+                if (silenceStart === null) {
+                  silenceStart = now;
+                } else if (now - silenceStart >= SILENCE_HOLD_MS) {
+                  playMicCloseChime();
+                  this.stopListening();
+                  return;
+                }
+              } else if (now - startedAt >= NO_SPEECH_TIMEOUT_MS) {
+                playMicCloseChime();
+                this.stopListening();
+                return;
+              }
+
+              if (now - startedAt >= MAX_RECORDING_MS) {
+                playMicCloseChime();
+                this.stopListening();
+                return;
+              }
+
+              this.vadRafId = window.requestAnimationFrame(tick);
+            };
+
+            this.vadRafId = window.requestAnimationFrame(tick);
+          } catch {
+            // If AudioContext fails, manual tap-to-stop remains available
+          }
+        }
       })
       .catch(() => {
+        cleanupVad();
         callbacks.onError('Microphone permission denied — Sample Voice Scripts work seamlessly.');
         callbacks.onEnd();
       });
 
     return () => {
-      cancelled = true;
+      manualStop = true;
+      cleanupVad();
       this.stopListening();
     };
   }

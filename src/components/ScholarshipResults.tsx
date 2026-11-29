@@ -1,10 +1,22 @@
 import { motion, type Variants } from 'framer-motion';
-import { AlertTriangle, Check, CheckCircle2, ExternalLink, HelpCircle, IndianRupee, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  ExternalLink,
+  HelpCircle,
+  IndianRupee,
+  Volume2,
+  VolumeX,
+  X
+} from 'lucide-react';
 import { formatInr } from '../engine/eligibilityEngine';
 import { SchemeEvaluation } from '../types';
 
 interface ScholarshipResultsProps {
   evaluations: SchemeEvaluation[];
+  speakingSchemeId?: string | null;
+  onToggleReadAloud?: (evaluation: SchemeEvaluation) => void;
 }
 
 const listVariants: Variants = {
@@ -24,7 +36,11 @@ const cardVariants: Variants = {
   }
 };
 
-export function ScholarshipResults({ evaluations }: ScholarshipResultsProps) {
+export function ScholarshipResults({
+  evaluations,
+  speakingSchemeId = null,
+  onToggleReadAloud
+}: ScholarshipResultsProps) {
   if (evaluations.length === 0) return null;
 
   // Hide hard-disqualified / ineligible schemes completely from the main results list
@@ -129,12 +145,39 @@ export function ScholarshipResults({ evaluations }: ScholarshipResultsProps) {
                   </h3>
                 </div>
 
-                <div className="shrink-0 whitespace-nowrap text-right">
-                  <div className="flex items-center justify-end font-mono text-sm font-bold text-[#157A54]">
-                    <IndianRupee className="h-3.5 w-3.5" />
-                    {formatInr(scheme.annualBenefitInr).replace('₹', '')}
+                <div className="flex shrink-0 items-start gap-2.5 whitespace-nowrap text-right">
+                  {onToggleReadAloud && (
+                    <button
+                      type="button"
+                      onClick={() => onToggleReadAloud(evaluation)}
+                      aria-label={
+                        speakingSchemeId === scheme.id ? 'Stop reading scheme' : 'Read scheme aloud'
+                      }
+                      aria-pressed={speakingSchemeId === scheme.id}
+                      title={
+                        speakingSchemeId === scheme.id ? 'Stop reading' : 'Read scheme aloud'
+                      }
+                      className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition ${
+                        speakingSchemeId === scheme.id
+                          ? 'border-[#E85D2A] bg-[#E85D2A] text-white shadow-xs'
+                          : 'border-[#E5E0D5] bg-[#FAF8F4] text-[#141413] hover:border-[#E85D2A] hover:text-[#E85D2A]'
+                      }`}
+                    >
+                      {speakingSchemeId === scheme.id ? (
+                        <VolumeX className="h-4 w-4" />
+                      ) : (
+                        <Volume2 className="h-4 w-4" />
+                      )}
+                    </button>
+                  )}
+
+                  <div>
+                    <div className="flex items-center justify-end font-mono text-sm font-bold text-[#157A54]">
+                      <IndianRupee className="h-3.5 w-3.5" />
+                      {formatInr(scheme.annualBenefitInr).replace('₹', '')}
+                    </div>
+                    <div className="font-mono text-[10px] uppercase text-[#57534E]">benefit</div>
                   </div>
-                  <div className="font-mono text-[10px] uppercase text-[#57534E]">benefit</div>
                 </div>
               </div>
 

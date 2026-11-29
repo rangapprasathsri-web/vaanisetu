@@ -14,7 +14,7 @@ import { LiquidVoiceOrb } from './components/LiquidVoiceOrb';
 import { LoginPage } from './components/LoginPage';
 import { ScholarshipResults } from './components/ScholarshipResults';
 import { VerificationExportCard } from './components/VerificationExportCard';
-import { evaluateSchemes, hasMinimumProfileSignal } from './engine/eligibilityEngine';
+import { evaluateSchemes, formatInr, hasMinimumProfileSignal } from './engine/eligibilityEngine';
 import { extractSlotsFromUtterance } from './engine/slotExtractor';
 import {
   getLocalePack,
@@ -49,6 +49,7 @@ import {
 } from './utils/followUpQuestions';
 import {
   LanguageCode,
+  SchemeEvaluation,
   ScreeningCategory,
   SlotKey,
   TranscriptEntry,
@@ -143,6 +144,8 @@ export function App() {
   const [cloudTurboAvailable, setCloudTurboAvailable] = useState(false);
   const [interimText, setInterimText] = useState('');
   const [micError, setMicError] = useState<string | null>(null);
+  const [micVolume, setMicVolume] = useState(0);
+  const [speakingSchemeId, setSpeakingSchemeId] = useState<string | null>(null);
   const [customInput, setCustomInput] = useState('');
   const [followUpQuestion, setFollowUpQuestion] = useState<string | null>(null);
   const [followUpLang, setFollowUpLang] = useState<LanguageCode>('en');
@@ -153,6 +156,9 @@ export function App() {
   );
 
   const abortMicRef = useRef<(() => void) | null>(null);
+  const autoListenTimerRef = useRef<number | null>(null);
+  const manualStoppedRef = useRef(false);
+  const startCaptureRef = useRef<(() => void) | null>(null);
 
   const locale = getLocalePack(session.language);
   const activeCategory: ScreeningCategory = session.counselorCategory || 'general';
@@ -222,8 +228,17 @@ export function App() {
     Boolean(session.profile.tradeType) ||
     Boolean(session.profile.sector);
 
+  const clearAutoListenTimer = useCallback(() => {
+    if (autoListenTimerRef.current !== null) {
+      window.clearTimeout(autoListenTimerRef.current);
+      autoListenTimerRef.current = null;
+    }
+  }, []);
+
   const speakAndUpdateState = useCallback(
-    (text: string, langCode: LanguageCode, enabled: boolean) => {
+    (text: string, langCode: LanguageCode, enabled: boolean, autoListenAfter = false) => {
+      clearAutoListenTimer();
+      setSpeakingSchemeId(null);
       if (!enabled) {
         stopSpeaking();
         setVoiceState('idle');
@@ -232,11 +247,20 @@ export function App() {
       speakQuestion(
         text,
         langCode,
-        () => setVoiceState((curr) => (curr === 'speaking' ? 'idle' : curr)),
+        () => {
+          setVoiceState((curr) => (curr === 'speaking' ? 'idle' : curr));
+          if (autoListenAfter && !manualStoppedRef.current) {
+            clearAutoListenTimer();
+            autoListenTimerRef.current = window.setTimeout(() => {
+              autoListenTimerRef.current = null;
+              startCaptureRef.current?.();
+            }, 250);
+          }
+        },
         () => setVoiceState('speaking')
       );
     },
-    []
+    [clearAutoListenTimer]
   );
 
   const processUtterance = useCallback(
@@ -288,7 +312,12 @@ export function App() {
           setPendingLowConfSlot(nextFollowUpObj?.pendingLowConfSlot ?? null);
           setFollowUpQuestion(nextFollowUpObj?.question ?? null);
           setFollowUpLang(spokenLangCode);
-          speakAndUpdateState(replyText, spokenLangCode, prev.ttsEnabled);
+          speakAndUpdateState(
+            replyText,
+            spokenLangCode,
+            prev.ttsEnabled,
+            Boolean(nextFollowUpObj?.question)
+          );
 
           const userEntry: TranscriptEntry = {
             id: `u-${Date.now()}`,
@@ -396,7 +425,7 @@ export function App() {
           confidence: confPercent
         };
 
-        speakAndUpdateState(replyText, spokenLangCode, prev.ttsEnabled);
+        speakAndUpdateState(replyText, spokenLangCode, prev.ttsEnabled, Boolean(nextFollowUp));
 
         return {
           ...prev,
@@ -414,24 +443,32 @@ export function App() {
   );
 
   const startCapture = useCallback(() => {
+    clearAutoListenTimer();
     if (voiceState === 'listening') {
+      manualStoppedRef.current = true;
       abortMicRef.current?.();
       abortMicRef.current = null;
+      setMicVolume(0);
       setVoiceState(useCloudPrimary ? 'processing' : 'idle');
       return;
     }
 
+    manualStoppedRef.current = false;
+    setSpeakingSchemeId(null);
     stopSpeaking();
     activeVoiceProvider.stopSpeaking();
     setMicError(null);
+    setMicVolume(0);
     setVoiceState('listening');
     setInterimText('');
 
     abortMicRef.current = activeVoiceProvider.startListening({
       lang: locale.meta.speechLang,
       onInterim: (text) => setInterimText(text),
+      onVolume: (vol) => setMicVolume(vol),
       onFinal: (finalText, confidence, detectedLang) => {
         abortMicRef.current = null;
+        setMicVolume(0);
         processUtterance(
           finalText,
           detectedLang || detectTranscriptLanguage(finalText),
@@ -441,21 +478,56 @@ export function App() {
       onFallbackToLocal: () => setCloudTurboAvailable(false),
       onError: (reason) => {
         abortMicRef.current = null;
+        setMicVolume(0);
         setVoiceState('idle');
         setMicError(reason);
       },
       onEnd: () => {
         abortMicRef.current = null;
+        setMicVolume(0);
         setVoiceState((curr) => (curr === 'listening' ? 'idle' : curr));
       }
     });
   }, [
+    clearAutoListenTimer,
     voiceState,
     useCloudPrimary,
     activeVoiceProvider,
     locale.meta.speechLang,
     processUtterance
   ]);
+
+  useEffect(() => {
+    startCaptureRef.current = startCapture;
+  }, [startCapture]);
+
+  const handleToggleReadAloud = useCallback(
+    (evaluation: SchemeEvaluation) => {
+      clearAutoListenTimer();
+      const { scheme } = evaluation;
+      if (speakingSchemeId === scheme.id) {
+        stopSpeaking();
+        setSpeakingSchemeId(null);
+        setVoiceState((curr) => (curr === 'speaking' ? 'idle' : curr));
+        return;
+      }
+
+      const summary = `${scheme.name}. Annual benefit ${formatInr(scheme.annualBenefitInr)}. ${scheme.benefitSummary} Apply via ${scheme.portal}.`;
+      speakQuestion(
+        summary,
+        session.language,
+        () => {
+          setSpeakingSchemeId(null);
+          setVoiceState((curr) => (curr === 'speaking' ? 'idle' : curr));
+        },
+        () => {
+          setSpeakingSchemeId(scheme.id);
+          setVoiceState('speaking');
+        }
+      );
+    },
+    [clearAutoListenTimer, session.language, speakingSchemeId]
+  );
 
   const handleSampleChip = useCallback(
     (chip: UniversalSampleChip) => {
@@ -474,9 +546,13 @@ export function App() {
   }, [activeCategory, processUtterance]);
 
   const handleStartOver = useCallback(() => {
+    clearAutoListenTimer();
+    manualStoppedRef.current = true;
+    setSpeakingSchemeId(null);
     stopSpeaking();
     abortMicRef.current?.();
     abortMicRef.current = null;
+    setMicVolume(0);
     setVoiceState('idle');
     setInterimText('');
     setMicError(null);
@@ -665,6 +741,7 @@ export function App() {
                         <LiquidVoiceOrb
                           voiceState={voiceState}
                           speechSupported={speechSupported}
+                          micVolume={micVolume}
                           onClick={startCapture}
                         />
 
@@ -673,16 +750,6 @@ export function App() {
                           <p className="font-mono text-[11px] font-medium text-[#57534E]">
                             Auto-detects Tamil, Hindi &amp; English
                           </p>
-
-                          {isListening && (
-                            <button
-                              type="button"
-                              onClick={startCapture}
-                              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#141413] px-4 py-1.5 font-mono text-[11px] font-bold text-[#FAF8F4] shadow-sm transition hover:bg-[#E85D2A]"
-                            >
-                              <span>Done Speaking · Process</span>
-                            </button>
-                          )}
                         </div>
 
                         {(interimText || micError) && (
@@ -895,7 +962,11 @@ export function App() {
               )}
 
                       {/* Zero-Hallucination Eligibility Audit List */}
-                      <ScholarshipResults evaluations={evaluations} />
+                      <ScholarshipResults
+                        evaluations={evaluations}
+                        speakingSchemeId={speakingSchemeId}
+                        onToggleReadAloud={handleToggleReadAloud}
+                      />
 
                       {/* Verified Civic Pass Card */}
                       <VerificationExportCard
