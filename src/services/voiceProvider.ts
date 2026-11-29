@@ -28,14 +28,16 @@ export function detectTranscriptLanguage(text: string): string {
     return 'hi';
   }
   if (
-    /\b(?:venum|enakku|padikkiren|mudichan|irukku|illa|yaarum|nilam|latcham|ponnu|paiyan|aama|aamam)\b/i.test(
+    /\b(?:naan|enakku|irukku|aama|aamam|illa|illai|thittam|padikkiren|kudumbam|varumanam|vellai|vivasayi|venum|latcham|ponnu|paiyan|mudichan|yaarum|nilam|sari|rendavathu|moonavathu|mudhal|anuppu|eppadi)\b/i.test(
       text
     )
   ) {
     return 'ta';
   }
   if (
-    /\b(?:chahiye|mera|meri|khet|yojana|karta|hoon|hai|naam|kaam|kitna|haan|sahi)\b/i.test(text)
+    /\b(?:chahiye|mera|meri|khet|yojana|karta|hoon|hai|naam|kaam|kitna|haan|sahi|pehli|dusri|teesri|bhejo|kaise)\b/i.test(
+      text
+    )
   ) {
     return 'hi';
   }

@@ -17,23 +17,45 @@ const BCP47_MAP: Record<LanguageCode, string> = {
 let activeAudio: HTMLAudioElement | null = null;
 let activePlaybackId = 0;
 
-export function mapDetectedLangToCode(detected?: string, fallback: LanguageCode = 'en'): LanguageCode {
-  if (!detected) return fallback;
-  const lower = detected.toLowerCase().trim();
+const LANG_NAME_MAP: Record<string, LanguageCode> = {
+  english: 'en',
+  hindi: 'hi',
+  hinglish: 'hi',
+  tamil: 'ta',
+  tanglish: 'ta',
+  telugu: 'te',
+  malayalam: 'ml',
+  kannada: 'kn',
+  marathi: 'mr',
+  bengali: 'bn',
+  bangla: 'bn',
+  gujarati: 'gu',
+  punjabi: 'pa',
+  panjabi: 'pa',
+  urdu: 'ur'
+};
+
+/**
+ * Strictly normalizes any language code or name (e.g., 'ta-IN', 'ta', 'Tamil')
+ * to a supported ISO-639-1 LanguageCode, returning null if unrecognized.
+ */
+export function normalizeLangCode(code?: string): LanguageCode | null {
+  if (!code) return null;
+  const lower = code.toLowerCase().trim();
+  if (!lower) return null;
+
   const iso = lower.split(/[-_]/)[0];
   if (iso in BCP47_MAP) return iso as LanguageCode;
-  if (lower.includes('tamil') || lower.includes('tanglish')) return 'ta';
-  if (lower.includes('hindi') || lower.includes('hinglish')) return 'hi';
-  if (lower.includes('telugu')) return 'te';
-  if (lower.includes('malayalam')) return 'ml';
-  if (lower.includes('kannada')) return 'kn';
-  if (lower.includes('marathi')) return 'mr';
-  if (lower.includes('bengali') || lower.includes('bangla')) return 'bn';
-  if (lower.includes('gujarati')) return 'gu';
-  if (lower.includes('punjabi') || lower.includes('panjabi')) return 'pa';
-  if (lower.includes('urdu')) return 'ur';
-  if (lower.includes('english')) return 'en';
-  return fallback;
+  if (lower in LANG_NAME_MAP) return LANG_NAME_MAP[lower];
+
+  for (const [name, mapped] of Object.entries(LANG_NAME_MAP)) {
+    if (lower.includes(name)) return mapped;
+  }
+  return null;
+}
+
+export function mapDetectedLangToCode(detected?: string, fallback: LanguageCode = 'en'): LanguageCode {
+  return normalizeLangCode(detected) ?? fallback;
 }
 
 export function stopSpeaking(): void {

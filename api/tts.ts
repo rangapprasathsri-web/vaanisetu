@@ -1,8 +1,8 @@
 // Online-first Multilingual Text-to-Speech Endpoint (Vercel Serverless)
-// Fetches natural audio/mpeg speech for Tamil (ta), Hindi (hi), and Indian English (en-IN)
-// so playback works reliably across Brave, Chrome, and mobile browsers.
+// Primary (if SARVAM_API_KEY set): Sarvam Bulbul TTS (natural ta-IN, hi-IN, en-IN, etc.)
+// Fallback: Google Translate TTS audio/mpeg stream for all 11 Indian languages.
 
-const LANG_MAP: Record<string, string> = {
+const GOOGLE_LANG_MAP: Record<string, string> = {
   en: 'en-IN',
   hi: 'hi',
   ta: 'ta',
@@ -16,14 +16,71 @@ const LANG_MAP: Record<string, string> = {
   ur: 'ur'
 };
 
+const SARVAM_BCP_MAP: Record<string, string> = {
+  en: 'en-IN',
+  hi: 'hi-IN',
+  ta: 'ta-IN',
+  te: 'te-IN',
+  ml: 'ml-IN',
+  kn: 'kn-IN',
+  mr: 'mr-IN',
+  bn: 'bn-IN',
+  gu: 'gu-IN',
+  pa: 'pa-IN',
+  or: 'od-IN'
+};
+
 async function synthesizeAudio(text: string, lang: string): Promise<Response> {
-  const cleanText = text.trim().slice(0, 200);
+  const cleanText = text.trim().slice(0, 300);
   if (!cleanText) {
     return Response.json({ error: 'Text is required' }, { status: 400 });
   }
 
-  const tl = LANG_MAP[lang] || 'en-IN';
-  const ttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(tl)}&q=${encodeURIComponent(cleanText)}`;
+  const normalized = lang.toLowerCase().trim().split(/[-_]/)[0];
+  const sarvamKey = process.env.SARVAM_API_KEY;
+  const sarvamLang = SARVAM_BCP_MAP[normalized];
+
+  // 1. Optional Sarvam Bulbul TTS for crisp Indian regional voices
+  if (sarvamKey && sarvamLang) {
+    try {
+      const sarvamRes = await fetch('https://api.sarvam.ai/text-to-speech', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'api-subscription-key': sarvamKey
+        },
+        body: JSON.stringify({
+          inputs: [cleanText],
+          target_language_code: sarvamLang,
+          model: 'bulbul:v2',
+          speech_sample_rate: 16000,
+          enable_preprocessing: true
+        }),
+        signal: AbortSignal.timeout(10000)
+      });
+
+      if (sarvamRes.ok) {
+        const data = (await sarvamRes.json()) as { audios?: string[] };
+        const base64Audio = data.audios?.[0];
+        if (base64Audio) {
+          const bytes = Uint8Array.from(atob(base64Audio), (c) => c.charCodeAt(0));
+          return new Response(bytes, {
+            status: 200,
+            headers: {
+              'Content-Type': 'audio/wav',
+              'Cache-Control': 'public, max-age=3600'
+            }
+          });
+        }
+      }
+    } catch {
+      // Fall through to Google TTS
+    }
+  }
+
+  // 2. Zero-key Google TTS fallback
+  const tl = GOOGLE_LANG_MAP[normalized] || 'en-IN';
+  const ttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(tl)}&q=${encodeURIComponent(cleanText.slice(0, 200))}`;
 
   try {
     const upstream = await fetch(ttsUrl, {
@@ -66,4 +123,3 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: 'Invalid JSON payload' }, { status: 400 });
   }
 }
-

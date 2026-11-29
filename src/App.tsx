@@ -40,14 +40,17 @@ import {
   streamingVoiceProvider
 } from './services/voiceProvider';
 import {
-  mapDetectedLangToCode,
   speakQuestion,
   stopSpeaking
 } from './utils/speakText';
 import {
   buildDocumentQuestion,
+  buildEligibleIntroSpeech,
+  buildHowToApplySpeech,
   buildNextFollowUpQuestion,
-  isAffirmativeReply
+  buildSchemeReadAloudSpeech,
+  isAffirmativeReply,
+  resolveEffectiveLanguage
 } from './utils/followUpQuestions';
 import {
   buildDocReadinessSummary,
@@ -184,6 +187,11 @@ export function App() {
   const autoListenTimerRef = useRef<number | null>(null);
   const manualStoppedRef = useRef(false);
   const startCaptureRef = useRef<(() => void) | null>(null);
+  const languageRef = useRef<LanguageCode>(session.language);
+
+  useEffect(() => {
+    languageRef.current = session.language;
+  }, [session.language]);
 
   const locale = getLocalePack(session.language);
   const activeCategory: ScreeningCategory = session.counselorCategory || 'general';
@@ -296,8 +304,9 @@ export function App() {
   );
 
   const handleDocAnswer = useCallback(
-    (answer: 'yes' | 'no') => {
+    (answer: 'yes' | 'no', langOverride?: LanguageCode) => {
       if (docCheckIndex === null || !topDocs[docCheckIndex]) return;
+      const activeLang = langOverride || languageRef.current;
       const currentDoc = topDocs[docCheckIndex];
       const nextStatus: Record<string, DocCheckStatus> = {
         ...docStatus,
@@ -308,24 +317,23 @@ export function App() {
       const nextIdx = docCheckIndex + 1;
       if (nextIdx < topDocs.length) {
         setDocCheckIndex(nextIdx);
-        const q = buildDocumentQuestion(topDocs[nextIdx].label, session.language);
-        speakAndUpdateState(q, session.language, session.ttsEnabled, true);
+        const q = buildDocumentQuestion(topDocs[nextIdx].label, activeLang);
+        speakAndUpdateState(q, activeLang, session.ttsEnabled, true);
       } else {
         setDocCheckIndex(null);
         const summary = buildDocReadinessSummary(
           topMatchedSchemes,
           topDocs,
           nextStatus,
-          session.language
+          activeLang
         );
         setDocSummaryText(summary);
-        speakAndUpdateState(summary, session.language, session.ttsEnabled, false);
+        speakAndUpdateState(summary, activeLang, session.ttsEnabled, false);
       }
     },
     [
       docCheckIndex,
       docStatus,
-      session.language,
       session.ttsEnabled,
       speakAndUpdateState,
       topDocs,
@@ -335,24 +343,26 @@ export function App() {
 
   const handleRestartDocCheck = useCallback(() => {
     if (topDocs.length === 0) return;
+    const activeLang = languageRef.current;
     manualStoppedRef.current = false;
     setDocStatus({});
     setDocSummaryText(null);
     setDocCheckIndex(0);
-    const q = buildDocumentQuestion(topDocs[0].label, session.language);
-    speakAndUpdateState(q, session.language, session.ttsEnabled, true);
-  }, [session.language, session.ttsEnabled, speakAndUpdateState, topDocs]);
+    const q = buildDocumentQuestion(topDocs[0].label, activeLang);
+    speakAndUpdateState(q, activeLang, session.ttsEnabled, true);
+  }, [session.ttsEnabled, speakAndUpdateState, topDocs]);
 
   const handleEmptyOrMessyCapture = useCallback(() => {
+    const activeLang = languageRef.current;
     const next = nextFailedCaptureState(consecutiveFailures, false);
     setConsecutiveFailures(next.consecutiveFailures);
     if (next.suggestHoldToTalk && !holdToTalk) {
       setSuggestHoldToTalk(true);
     }
-    const repeatMsg = getRepeatPrompt(session.language);
+    const repeatMsg = getRepeatPrompt(activeLang);
     setMicError(repeatMsg);
-    speakAndUpdateState(repeatMsg, session.language, session.ttsEnabled, !holdToTalk);
-  }, [consecutiveFailures, holdToTalk, session.language, session.ttsEnabled, speakAndUpdateState]);
+    speakAndUpdateState(repeatMsg, activeLang, session.ttsEnabled, !holdToTalk);
+  }, [consecutiveFailures, holdToTalk, session.ttsEnabled, speakAndUpdateState]);
 
   const processUtterance = useCallback(
     (rawText: string, langTag?: string, confidenceRatio = 0.94) => {
@@ -367,7 +377,15 @@ export function App() {
       setSuggestHoldToTalk(false);
       setMicError(null);
 
-      const resolvedLang = langTag || detectTranscriptLanguage(text);
+      // Synchronously resolve & lock the effective language before any state/TTS calls
+      const effectiveLang = resolveEffectiveLanguage({
+        apiLang: langTag,
+        transcriptText: text,
+        lockedLang: languageRef.current
+      });
+      languageRef.current = effectiveLang;
+
+      const resolvedLang = langTag || effectiveLang;
       const confPercent = Math.round(confidenceRatio * 100);
       setInterimText('');
 
@@ -385,9 +403,10 @@ export function App() {
           };
           setSession((prev) => ({
             ...prev,
+            language: effectiveLang,
             transcript: [...prev.transcript, userEntry]
           }));
-          handleDocAnswer(docReply);
+          handleDocAnswer(docReply, effectiveLang);
           return;
         }
       }
@@ -403,12 +422,12 @@ export function App() {
           }
           if (cmd.type === 'read_scheme') {
             const target = topMatchedSchemes[cmd.index] || topMatchedSchemes[0];
-            if (target) handleToggleReadAloud(target);
+            if (target) handleToggleReadAloud(target, effectiveLang);
             return;
           }
           if (cmd.type === 'how_to_apply') {
             const target = topMatchedSchemes[cmd.index] || topMatchedSchemes[0];
-            if (target) speakSchemeHowToApply(target);
+            if (target) speakSchemeHowToApply(target, effectiveLang);
             return;
           }
           if (cmd.type === 'share_whatsapp') {
@@ -417,7 +436,7 @@ export function App() {
               topSchemes: topMatchedSchemes,
               docs: topDocs,
               docStatus,
-              lang: session.language
+              lang: effectiveLang
             });
             window.open(waUrl, '_blank', 'noopener,noreferrer');
             return;
@@ -428,7 +447,7 @@ export function App() {
               topSchemes: topMatchedSchemes,
               docs: topDocs,
               docStatus,
-              lang: session.language
+              lang: effectiveLang
             });
             return;
           }
@@ -436,8 +455,8 @@ export function App() {
       }
 
       setSession((prev) => {
-        const activeLocale = getLocalePack(prev.language);
-        const spokenLangCode = mapDetectedLangToCode(resolvedLang, prev.language);
+        const activeLocale = getLocalePack(effectiveLang);
+        const spokenLangCode = effectiveLang;
 
         const unconfirmedSlots = (Object.keys(prev.slotConfidence) as SlotKey[]).filter(
           (slot) => {
@@ -521,6 +540,7 @@ export function App() {
 
         if (result.isResetCommand) {
           stopSpeaking();
+          languageRef.current = 'en';
           setPendingLowConfSlot(null);
           setFollowUpQuestion(null);
           setFollowUpLang('en');
@@ -587,7 +607,7 @@ export function App() {
         const replyText =
           nextFollowUp ||
           (eligibleCount > 0
-            ? `Found ${eligibleCount} eligible scheme${eligibleCount > 1 ? 's' : ''} under ${CATEGORY_LABELS[nextCategory]}.`
+            ? buildEligibleIntroSpeech(eligibleCount, spokenLangCode)
             : activeLocale.prompts.askConfirm);
 
         const nextDocs = extractTopDocuments(nextEvals, 5);
@@ -713,8 +733,9 @@ export function App() {
   }, [startCapture]);
 
   const handleToggleReadAloud = useCallback(
-    (evaluation: SchemeEvaluation) => {
+    (evaluation: SchemeEvaluation, langOverride?: LanguageCode) => {
       clearAutoListenTimer();
+      const activeLang = langOverride || languageRef.current;
       const { scheme } = evaluation;
       if (speakingSchemeId === scheme.id) {
         stopSpeaking();
@@ -723,12 +744,14 @@ export function App() {
         return;
       }
 
-      const feeLine = scheme.officialFee || '₹0 free on official portal';
-      const stepsLine = (scheme.applySteps || []).slice(0, 3).join(' ');
-      const summary = `${scheme.name}. Annual benefit ${formatInr(scheme.annualBenefitInr)}. Official fee: ${feeLine}. ${stepsLine || scheme.benefitSummary}`;
+      const summary = buildSchemeReadAloudSpeech(
+        scheme,
+        formatInr(scheme.annualBenefitInr),
+        activeLang
+      );
       speakQuestion(
         summary,
-        session.language,
+        activeLang,
         () => {
           setSpeakingSchemeId(null);
           setVoiceState((curr) => (curr === 'speaking' ? 'idle' : curr));
@@ -739,20 +762,18 @@ export function App() {
         }
       );
     },
-    [clearAutoListenTimer, session.language, speakingSchemeId]
+    [clearAutoListenTimer, speakingSchemeId]
   );
 
   const speakSchemeHowToApply = useCallback(
-    (evaluation: SchemeEvaluation) => {
+    (evaluation: SchemeEvaluation, langOverride?: LanguageCode) => {
       clearAutoListenTimer();
+      const activeLang = langOverride || languageRef.current;
       const { scheme } = evaluation;
-      const feeLine = scheme.officialFee || '₹0 free on official portal';
-      const helplineLine = scheme.helpline ? `Toll-free helpline ${scheme.helpline}.` : '';
-      const stepsLine = (scheme.applySteps || []).slice(0, 3).join(' ');
-      const text = `How to apply for ${scheme.shortName}: Official fee ${feeLine}. ${helplineLine} ${stepsLine}`;
+      const text = buildHowToApplySpeech(scheme, activeLang);
       speakQuestion(
         text,
-        session.language,
+        activeLang,
         () => {
           setSpeakingSchemeId(null);
           setVoiceState((curr) => (curr === 'speaking' ? 'idle' : curr));
@@ -763,7 +784,7 @@ export function App() {
         }
       );
     },
-    [clearAutoListenTimer, session.language]
+    [clearAutoListenTimer]
   );
 
   const handleSampleChip = useCallback(
@@ -784,6 +805,7 @@ export function App() {
 
   const handleStartOver = useCallback(() => {
     clearAutoListenTimer();
+    languageRef.current = 'en';
     manualStoppedRef.current = true;
     setSpeakingSchemeId(null);
     stopSpeaking();

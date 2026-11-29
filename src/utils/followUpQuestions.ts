@@ -1,4 +1,6 @@
-import { CitizenProfile, LanguageCode, SchemeEvaluation, SlotKey } from '../types';
+import { detectTranscriptLanguage } from '../services/voiceProvider';
+import { CitizenProfile, LanguageCode, SchemeDefinition, SchemeEvaluation, SlotKey } from '../types';
+import { normalizeLangCode } from './speakText';
 
 export interface FollowUpResult {
   question: string;
@@ -332,4 +334,84 @@ const DOC_CHECK_TEMPLATES: Partial<Record<LanguageCode, (doc: string) => string>
 export function buildDocumentQuestion(docLabel: string, lang: LanguageCode): string {
   const tpl = DOC_CHECK_TEMPLATES[lang] || DOC_CHECK_TEMPLATES.en!;
   return tpl(docLabel);
+}
+
+/**
+ * Resolves the effective spoken language for the current turn and locks non-English
+ * languages across short numeric/affirmative follow-up replies.
+ */
+export function resolveEffectiveLanguage(params: {
+  apiLang?: string;
+  transcriptText: string;
+  lockedLang: LanguageCode;
+}): LanguageCode {
+  const fromScript = normalizeLangCode(detectTranscriptLanguage(params.transcriptText));
+  if (fromScript && fromScript !== 'en') {
+    return fromScript;
+  }
+
+  const fromApi = normalizeLangCode(params.apiLang);
+  if (fromApi && fromApi !== 'en') {
+    return fromApi;
+  }
+
+  // Keep locked non-English language across short replies (e.g., "1.5 lakh", "yes", "2 acres")
+  if (params.lockedLang !== 'en') {
+    return params.lockedLang;
+  }
+
+  return fromApi ?? 'en';
+}
+
+const ELIGIBLE_INTRO_TEMPLATES: Partial<Record<LanguageCode, (n: number) => string>> = {
+  en: (n) => `Found ${n} eligible scheme${n > 1 ? 's' : ''}.`,
+  ta: (n) => `உங்களுக்குப் பொருத்தமான ${n} திட்டங்கள் கண்டறியப்பட்டுள்ளன.`,
+  hi: (n) => `आपके लिए ${n} उपयुक्त योजनाएं मिली हैं।`,
+  te: (n) => `మీకు సరిపోయే ${n} పథకాలు కనుగొనబడ్డాయి.`,
+  ml: (n) => `നിങ്ങൾക്ക് അനുയോജ്യമായ ${n} പദ്ധതികൾ കണ്ടെത്തി.`,
+  kn: (n) => `ನಿಮಗೆ ಸೂಕ್ತವಾದ ${n} ಯೋಜನೆಗಳು ಕಂಡುಬಂದಿವೆ.`,
+  mr: (n) => `तुमच्यासाठी ${n} पात्र योजना सापडल्या आहेत.`,
+  bn: (n) => `আপনার জন্য ${n}টি উপযুক্ত প্রকল্প পাওয়া গেছে।`,
+  gu: (n) => `તમારા માટે ${n} યોગ્ય યોજનાઓ મળી છે.`,
+  pa: (n) => `ਤੁਹਾਡੇ ਲਈ ${n} ਯੋਗ ਸਕੀਮਾਂ ਮਿਲੀਆਂ ਹਨ।`,
+  ur: (n) => `آپ کے لیے ${n} اہل اسکیمیں ملی ہیں۔`
+};
+
+export function buildEligibleIntroSpeech(eligibleCount: number, lang: LanguageCode): string {
+  const tpl = ELIGIBLE_INTRO_TEMPLATES[lang] || ELIGIBLE_INTRO_TEMPLATES.en!;
+  return tpl(eligibleCount);
+}
+
+export function buildSchemeReadAloudSpeech(
+  scheme: SchemeDefinition,
+  annualBenefitFormatted: string,
+  lang: LanguageCode
+): string {
+  const feeLine = scheme.officialFee || '₹0';
+  const stepsLine = (scheme.applySteps || []).slice(0, 3).join(' ');
+
+  if (lang === 'ta') {
+    return `${scheme.name}. ஆண்டு உதவித் தொகை ${annualBenefitFormatted}. அரசு கட்டணம்: ${feeLine}. விண்ணப்பிக்கும் முறை: ${stepsLine || scheme.benefitSummary}`;
+  }
+  if (lang === 'hi') {
+    return `${scheme.name}. वार्षिक लाभ ${annualBenefitFormatted}. सरकारी शुल्क: ${feeLine}. आवेदन के चरण: ${stepsLine || scheme.benefitSummary}`;
+  }
+  return `${scheme.name}. Annual benefit ${annualBenefitFormatted}. Official fee: ${feeLine}. ${stepsLine || scheme.benefitSummary}`;
+}
+
+export function buildHowToApplySpeech(scheme: SchemeDefinition, lang: LanguageCode): string {
+  const feeLine = scheme.officialFee || '₹0';
+  const helpline = scheme.helpline || '';
+  const stepsLine = (scheme.applySteps || []).slice(0, 3).join(' ');
+
+  if (lang === 'ta') {
+    const help = helpline ? `உதவி எண் ${helpline}.` : '';
+    return `${scheme.shortName} விண்ணப்பிக்கும் முறை: அரசு கட்டணம் ${feeLine}. ${help} ${stepsLine}`;
+  }
+  if (lang === 'hi') {
+    const help = helpline ? `हेल्पलाइन ${helpline}.` : '';
+    return `${scheme.shortName} में आवेदन कैसे करें: सरकारी शुल्क ${feeLine}. ${help} ${stepsLine}`;
+  }
+  const help = helpline ? `Toll-free helpline ${helpline}.` : '';
+  return `How to apply for ${scheme.shortName}: Official fee ${feeLine}. ${help} ${stepsLine}`;
 }
