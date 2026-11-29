@@ -1,6 +1,6 @@
-// Optional Cloud / Local Indic ASR Transcription Endpoint (Vercel Serverless)
-// Zero secret keys ever reach the client bundle. When LOCAL_ASR_URL, GROQ_API_KEY,
-// and SARVAM_API_KEY are unset (local Docker / zero-key mode), returns 501 { fallback: true }.
+// Multilingual Indian ASR Transcription Endpoint (Vercel Serverless)
+// Priority: 1) Sarvam AI (SARVAM_API_KEY) -> 2) LOCAL_ASR_URL -> 3) Groq Whisper (GROQ_API_KEY)
+// When no keys/endpoints are configured (local Docker zero-key mode), returns 501 { fallback: true }.
 
 const SUPPORTED_ISO_CODES = new Set([
   'en',
@@ -13,7 +13,8 @@ const SUPPORTED_ISO_CODES = new Set([
   'bn',
   'gu',
   'pa',
-  'ur'
+  'ur',
+  'or'
 ]);
 
 const NAME_TO_ISO: Record<string, string> = {
@@ -29,29 +30,33 @@ const NAME_TO_ISO: Record<string, string> = {
   gujarati: 'gu',
   punjabi: 'pa',
   panjabi: 'pa',
-  urdu: 'ur'
+  urdu: 'ur',
+  odia: 'or',
+  oriya: 'or',
+  od: 'or'
 };
 
 function normalizeIsoCode(raw?: string): string {
   if (!raw) return 'en';
   const clean = raw.toLowerCase().trim().split(/[-_]/)[0];
+  if (clean === 'od') return 'or';
   if (SUPPORTED_ISO_CODES.has(clean)) return clean;
   return NAME_TO_ISO[clean] || 'en';
 }
 
 export async function GET(): Promise<Response> {
   const available = Boolean(
-    process.env.LOCAL_ASR_URL || process.env.GROQ_API_KEY || process.env.SARVAM_API_KEY
+    process.env.SARVAM_API_KEY || process.env.LOCAL_ASR_URL || process.env.GROQ_API_KEY
   );
   return Response.json({ available }, { status: 200 });
 }
 
 export async function POST(request: Request): Promise<Response> {
+  const sarvamKey = process.env.SARVAM_API_KEY;
   const localAsrUrl = process.env.LOCAL_ASR_URL;
   const groqKey = process.env.GROQ_API_KEY;
-  const sarvamKey = process.env.SARVAM_API_KEY;
 
-  if (!localAsrUrl && !groqKey && !sarvamKey) {
+  if (!sarvamKey && !localAsrUrl && !groqKey) {
     return Response.json({ fallback: true }, { status: 501 });
   }
 
@@ -73,7 +78,43 @@ export async function POST(request: Request): Promise<Response> {
       return Response.json({ error: 'Empty audio payload' }, { status: 400 });
     }
 
-    // 1. Optional self-hosted Indic ASR sidecar (e.g., Google Colab IndicConformer / PolyWhisper)
+    // 1. Primary: Sarvam AI Speech-to-Text (24/7 Indian ASR with auto language detection)
+    if (sarvamKey) {
+      try {
+        const sarvamForm = new FormData();
+        sarvamForm.append('file', audioBlob, 'utterance.webm');
+        sarvamForm.append('model', 'saarika:v2.5');
+        sarvamForm.append('language_code', 'unknown');
+
+        const sarvamRes = await fetch('https://api.sarvam.ai/speech-to-text', {
+          method: 'POST',
+          headers: {
+            'api-subscription-key': sarvamKey
+          },
+          body: sarvamForm,
+          signal: AbortSignal.timeout(15000)
+        });
+
+        if (sarvamRes.ok) {
+          const sarvamData = (await sarvamRes.json()) as {
+            transcript?: string;
+            text?: string;
+            language_code?: string;
+          };
+          const lang = normalizeIsoCode(sarvamData.language_code);
+          return Response.json({
+            text: (sarvamData.transcript || sarvamData.text || '').trim(),
+            language: lang,
+            detectedLanguage: lang,
+            engine: 'sarvam'
+          });
+        }
+      } catch {
+        // Silently fall through to LOCAL_ASR_URL or Groq Whisper
+      }
+    }
+
+    // 2. Fallback 1a: Optional self-hosted Indic ASR sidecar (e.g., Google Colab IndicConformer)
     if (localAsrUrl) {
       const targetUrl = localAsrUrl.endsWith('/transcribe')
         ? localAsrUrl
@@ -105,11 +146,11 @@ export async function POST(request: Request): Promise<Response> {
           });
         }
       } catch {
-        // Silently fall through to Groq Whisper or client fallback
+        // Silently fall through to Groq Whisper
       }
     }
 
-    // 2. Groq Whisper Large v3 Turbo (no hardcoded language -> auto-detects 11+ Indian languages)
+    // 3. Fallback 1b: Groq Whisper Large v3 Turbo
     if (groqKey) {
       const groqForm = new FormData();
       groqForm.append('file', audioBlob, 'utterance.webm');
@@ -121,7 +162,8 @@ export async function POST(request: Request): Promise<Response> {
         headers: {
           Authorization: `Bearer ${groqKey}`
         },
-        body: groqForm
+        body: groqForm,
+        signal: AbortSignal.timeout(15000)
       });
 
       if (!res.ok) {
@@ -135,39 +177,6 @@ export async function POST(request: Request): Promise<Response> {
         language: lang,
         detectedLanguage: lang,
         engine: 'groq-turbo'
-      });
-    }
-
-    // 3. Sarvam Saaras v2 fallback
-    if (sarvamKey) {
-      const sarvamForm = new FormData();
-      sarvamForm.append('file', audioBlob, 'utterance.webm');
-      sarvamForm.append('model', 'saaras:v2');
-      sarvamForm.append('language_code', 'unknown');
-
-      const sarvamRes = await fetch('https://api.sarvam.ai/speech-to-text', {
-        method: 'POST',
-        headers: {
-          'api-subscription-key': sarvamKey
-        },
-        body: sarvamForm
-      });
-
-      if (!sarvamRes.ok) {
-        return Response.json({ fallback: true }, { status: 502 });
-      }
-
-      const sarvamData = (await sarvamRes.json()) as {
-        transcript?: string;
-        text?: string;
-        language_code?: string;
-      };
-      const lang = normalizeIsoCode(sarvamData.language_code);
-      return Response.json({
-        text: (sarvamData.transcript || sarvamData.text || '').trim(),
-        language: lang,
-        detectedLanguage: lang,
-        engine: 'sarvam-saaras'
       });
     }
 
