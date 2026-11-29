@@ -83,7 +83,8 @@ export async function POST(request: Request): Promise<Response> {
       try {
         const sarvamForm = new FormData();
         sarvamForm.append('file', audioBlob, 'utterance.webm');
-        sarvamForm.append('model', 'saarika:v2.5');
+        sarvamForm.append('model', 'saaras:v4');
+        sarvamForm.append('mode', 'transcribe');
         sarvamForm.append('language_code', 'unknown');
 
         const sarvamRes = await fetch('https://api.sarvam.ai/speech-to-text', {
