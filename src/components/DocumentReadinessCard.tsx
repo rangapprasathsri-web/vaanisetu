@@ -1,4 +1,24 @@
-import { AlertTriangle, Check, FileCheck2, Mic, RotateCcw, Volume2, X } from 'lucide-react';
+import { useState } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  Copy,
+  FileCheck2,
+  MapPin,
+  MessageCircle,
+  Mic,
+  Printer,
+  RotateCcw,
+  Volume2,
+  X
+} from 'lucide-react';
+import { LanguageCode, SchemeEvaluation } from '../types';
+import {
+  buildWhatsAppShareUrl,
+  CSC_LOCATOR_URL,
+  formatCscOperatorText,
+  openPrintableESevaiSlip
+} from '../utils/applicationSlip';
 import { DocCheckStatus, NormalizedDoc } from '../utils/documentChecklist';
 
 interface DocumentReadinessCardProps {
@@ -7,6 +27,9 @@ interface DocumentReadinessCardProps {
   currentDocIndex: number | null;
   questionText: string | null;
   summaryText: string | null;
+  topSchemes: SchemeEvaluation[];
+  language: LanguageCode;
+  citizenName?: string;
   isListening: boolean;
   isSpeaking: boolean;
   onAnswer: (answer: 'yes' | 'no') => void;
@@ -21,6 +44,9 @@ export function DocumentReadinessCard({
   currentDocIndex,
   questionText,
   summaryText,
+  topSchemes,
+  language,
+  citizenName,
   isListening,
   isSpeaking,
   onAnswer,
@@ -28,7 +54,32 @@ export function DocumentReadinessCard({
   onReplyByVoice,
   onRestartCheck
 }: DocumentReadinessCardProps) {
+  const [copied, setCopied] = useState(false);
   if (docs.length === 0) return null;
+
+  const findCscLabel =
+    language === 'ta'
+      ? 'அருகிலுள்ள e-Sevai / CSC மையத்தைக் காண்க'
+      : language === 'hi'
+        ? 'नज़दीकी CSC / e-Sevai केंद्र खोजें'
+        : 'Find Nearest CSC / e-Sevai Centre';
+
+  const handleCopyCsc = async () => {
+    const text = formatCscOperatorText({
+      citizenName,
+      topSchemes,
+      docs,
+      docStatus,
+      lang: language
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  };
 
   const isChecking = currentDocIndex !== null && currentDocIndex < docs.length;
   const readyDocs = docs.filter((d) => docStatus[d.key] === 'ready');
@@ -173,11 +224,76 @@ export function DocumentReadinessCard({
                 )}
               </ul>
               {missingDocs.length > 0 && (
-                <p className="mt-2.5 border-t border-[#C87A14]/20 pt-2 text-[11px] leading-relaxed text-[#7A4707]">
-                  Get missing documents at your nearest <strong>CSC / e-Sevai / MeeSeva / Tehsil</strong> centre.
-                </p>
+                <div className="mt-2.5 space-y-2 border-t border-[#C87A14]/20 pt-2">
+                  <p className="text-[11px] leading-relaxed text-[#7A4707]">
+                    Get missing documents at your nearest <strong>CSC / e-Sevai / MeeSeva / Tehsil</strong> centre.
+                  </p>
+                  <a
+                    href={CSC_LOCATOR_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#C87A14]/40 bg-white px-3 py-1 text-[11px] font-bold text-[#9A5B0B] transition hover:border-[#9A5B0B]"
+                  >
+                    <MapPin className="h-3.5 w-3.5" />
+                    <span>{findCscLabel}</span>
+                  </a>
+                </div>
               )}
             </div>
+          </div>
+
+          {/* 1-Tap WhatsApp Handoff, Print/Save e-Sevai Slip & CSC Operator Copy */}
+          <div className="flex flex-wrap items-center gap-2.5 border-t border-[#E5E0D5] pt-3">
+            <a
+              href={buildWhatsAppShareUrl({
+                citizenName,
+                topSchemes,
+                docs,
+                docStatus,
+                lang: language
+              })}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-full bg-[#157A54] px-5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#116344]"
+            >
+              <MessageCircle className="h-4 w-4" />
+              <span>Share on WhatsApp</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={() =>
+                openPrintableESevaiSlip({
+                  citizenName,
+                  topSchemes,
+                  docs,
+                  docStatus,
+                  lang: language
+                })
+              }
+              className="inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-full border border-[#141413]/20 bg-[#FAF8F4] px-5 py-2 text-xs font-bold text-[#141413] transition hover:border-[#141413] hover:bg-white"
+            >
+              <Printer className="h-4 w-4 text-[#E85D2A]" />
+              <span>Print / Save e-Sevai Slip</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCopyCsc}
+              className="inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-full border border-[#141413]/20 bg-white px-4 py-2 text-xs font-bold text-[#141413] transition hover:border-[#141413] hover:bg-[#FAF8F4]"
+            >
+              {copied ? (
+                <>
+                  <Check className="h-4 w-4 text-[#157A54]" />
+                  <span className="text-[#157A54]">Copied ✓</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4 text-[#57534E]" />
+                  <span>Copy for CSC / Portal</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
       )}

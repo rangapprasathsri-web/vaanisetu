@@ -57,6 +57,11 @@ import {
   parseDocYesNoReply
 } from './utils/documentChecklist';
 import {
+  getRepeatPrompt,
+  isMessyOrEmptyTranscript,
+  nextFailedCaptureState
+} from './utils/voiceRecovery';
+import {
   LanguageCode,
   SchemeEvaluation,
   ScreeningCategory,
@@ -154,6 +159,9 @@ export function App() {
   const [interimText, setInterimText] = useState('');
   const [micError, setMicError] = useState<string | null>(null);
   const [micVolume, setMicVolume] = useState(0);
+  const [holdToTalk, setHoldToTalk] = useState(false);
+  const [consecutiveFailures, setConsecutiveFailures] = useState(0);
+  const [suggestHoldToTalk, setSuggestHoldToTalk] = useState(false);
   const [speakingSchemeId, setSpeakingSchemeId] = useState<string | null>(null);
   const [customInput, setCustomInput] = useState('');
   const [followUpQuestion, setFollowUpQuestion] = useState<string | null>(null);
@@ -268,7 +276,7 @@ export function App() {
         langCode,
         () => {
           setVoiceState((curr) => (curr === 'speaking' ? 'idle' : curr));
-          if (autoListenAfter && !manualStoppedRef.current) {
+          if (autoListenAfter && !manualStoppedRef.current && !holdToTalk) {
             clearAutoListenTimer();
             autoListenTimerRef.current = window.setTimeout(() => {
               autoListenTimerRef.current = null;
@@ -279,7 +287,7 @@ export function App() {
         () => setVoiceState('speaking')
       );
     },
-    [clearAutoListenTimer]
+    [clearAutoListenTimer, holdToTalk]
   );
 
   const handleDocAnswer = useCallback(
@@ -330,10 +338,29 @@ export function App() {
     speakAndUpdateState(q, session.language, session.ttsEnabled, true);
   }, [session.language, session.ttsEnabled, speakAndUpdateState, topDocs]);
 
+  const handleEmptyOrMessyCapture = useCallback(() => {
+    const next = nextFailedCaptureState(consecutiveFailures, false);
+    setConsecutiveFailures(next.consecutiveFailures);
+    if (next.suggestHoldToTalk && !holdToTalk) {
+      setSuggestHoldToTalk(true);
+    }
+    const repeatMsg = getRepeatPrompt(session.language);
+    setMicError(repeatMsg);
+    speakAndUpdateState(repeatMsg, session.language, session.ttsEnabled, !holdToTalk);
+  }, [consecutiveFailures, holdToTalk, session.language, session.ttsEnabled, speakAndUpdateState]);
+
   const processUtterance = useCallback(
     (rawText: string, langTag?: string, confidenceRatio = 0.94) => {
       const text = normalizeSpeechTranscript(rawText);
-      if (!text) return;
+      if (isMessyOrEmptyTranscript(text)) {
+        setInterimText('');
+        handleEmptyOrMessyCapture();
+        return;
+      }
+
+      setConsecutiveFailures(0);
+      setSuggestHoldToTalk(false);
+      setMicError(null);
 
       const resolvedLang = langTag || detectTranscriptLanguage(text);
       const confPercent = Math.round(confidenceRatio * 100);
@@ -581,6 +608,7 @@ export function App() {
 
     abortMicRef.current = activeVoiceProvider.startListening({
       lang: locale.meta.speechLang,
+      holdToTalk,
       onInterim: (text) => setInterimText(text),
       onVolume: (vol) => setMicVolume(vol),
       onFinal: (finalText, confidence, detectedLang) => {
@@ -597,7 +625,11 @@ export function App() {
         abortMicRef.current = null;
         setMicVolume(0);
         setVoiceState('idle');
-        setMicError(reason);
+        if (reason === '__EMPTY_CAPTURE__') {
+          handleEmptyOrMessyCapture();
+        } else {
+          setMicError(reason);
+        }
       },
       onEnd: () => {
         abortMicRef.current = null;
@@ -611,8 +643,22 @@ export function App() {
     useCloudPrimary,
     activeVoiceProvider,
     locale.meta.speechLang,
+    holdToTalk,
+    handleEmptyOrMessyCapture,
     processUtterance
   ]);
+
+  const handleHoldStart = useCallback(() => {
+    if (voiceState !== 'listening') {
+      startCapture();
+    }
+  }, [startCapture, voiceState]);
+
+  const handleHoldEnd = useCallback(() => {
+    if (voiceState === 'listening') {
+      startCapture();
+    }
+  }, [startCapture, voiceState]);
 
   useEffect(() => {
     startCaptureRef.current = startCapture;
@@ -670,6 +716,8 @@ export function App() {
     abortMicRef.current?.();
     abortMicRef.current = null;
     setMicVolume(0);
+    setConsecutiveFailures(0);
+    setSuggestHoldToTalk(false);
     setVoiceState('idle');
     setInterimText('');
     setMicError(null);
@@ -862,24 +910,82 @@ export function App() {
                           voiceState={voiceState}
                           speechSupported={speechSupported}
                           micVolume={micVolume}
+                          holdToTalk={holdToTalk}
                           onClick={startCapture}
+                          onHoldStart={handleHoldStart}
+                          onHoldEnd={handleHoldEnd}
                         />
 
-                        {/* Read-Only Auto-Detect Status */}
+                        {/* Read-Only Auto-Detect Status + Subtle Hands-Free / Hold-to-Talk Toggle */}
                         <div className="mt-6 flex flex-col items-center gap-2.5">
                           <p className="font-mono text-[11px] font-medium text-[#57534E]">
                             Auto-detects Tamil, Hindi &amp; English
                           </p>
+
+                          <div
+                            role="group"
+                            aria-label="Voice capture mode"
+                            className="inline-flex items-center rounded-full border border-[#141413]/10 bg-white/60 p-0.5 backdrop-blur-md"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setHoldToTalk(false)}
+                              aria-pressed={!holdToTalk}
+                              className={`whitespace-nowrap rounded-full px-3 py-1 font-mono text-[10.5px] font-semibold transition ${
+                                !holdToTalk
+                                  ? 'bg-[#141413] text-[#FAF8F4]'
+                                  : 'text-[#57534E] hover:text-[#141413]'
+                              }`}
+                            >
+                              {session.language === 'ta'
+                                ? 'தானியங்கி'
+                                : session.language === 'hi'
+                                  ? 'हैंड्स-फ़्री'
+                                  : 'Hands-Free'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setHoldToTalk(true)}
+                              aria-pressed={holdToTalk}
+                              className={`whitespace-nowrap rounded-full px-3 py-1 font-mono text-[10.5px] font-semibold transition ${
+                                holdToTalk
+                                  ? 'bg-[#141413] text-[#FAF8F4]'
+                                  : 'text-[#57534E] hover:text-[#141413]'
+                              }`}
+                            >
+                              {session.language === 'ta'
+                                ? 'அழுத்திப் பேசு'
+                                : session.language === 'hi'
+                                  ? 'दबाकर बोलें'
+                                  : 'Hold to Talk'}
+                            </button>
+                          </div>
                         </div>
 
                         {(interimText || micError) && (
-                          <p className="mt-4 text-xs font-medium text-[#141413]" aria-live="polite">
+                          <div className="mt-4 space-y-2 text-xs font-medium text-[#141413]" aria-live="polite">
                             {micError ? (
-                              <span className="text-[#9A3311]">{micError}</span>
+                              <p className="text-[#9A3311]">{micError}</p>
                             ) : (
-                              <span>“{renderFillerAnnotatedText(interimText)}”</span>
+                              <p>“{renderFillerAnnotatedText(interimText)}”</p>
                             )}
-                          </p>
+                            {suggestHoldToTalk && !holdToTalk && (
+                              <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-[#C87A14]/35 bg-[#C87A14]/10 px-3 py-1 text-[11px] text-[#7A4707]">
+                                <span>Noisy background?</span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setHoldToTalk(true);
+                                    setSuggestHoldToTalk(false);
+                                    setMicError(null);
+                                  }}
+                                  className="font-bold underline underline-offset-2 hover:text-[#141413]"
+                                >
+                                  Switch to Hold to Talk
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         )}
 
                         {/* Frosted Glass Single-Line Text Input */}
@@ -981,9 +1087,25 @@ export function App() {
                         </div>
 
                         {micError && (
-                          <p className="mt-3 text-xs font-medium text-[#9A3311]" role="status">
-                            {micError}
-                          </p>
+                          <div className="mt-3 space-y-2" role="status">
+                            <p className="text-xs font-medium text-[#9A3311]">{micError}</p>
+                            {suggestHoldToTalk && !holdToTalk && (
+                              <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-[#C87A14]/35 bg-[#C87A14]/10 px-3 py-1 text-[11px] text-[#7A4707]">
+                                <span>Noisy background?</span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setHoldToTalk(true);
+                                    setSuggestHoldToTalk(false);
+                                    setMicError(null);
+                                  }}
+                                  className="font-bold underline underline-offset-2 hover:text-[#141413]"
+                                >
+                                  Switch to Hold to Talk
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         )}
 
                         {(interimText || latestUserEntry?.text) && (
@@ -1092,6 +1214,9 @@ export function App() {
                             : null
                         }
                         summaryText={docSummaryText}
+                        topSchemes={topMatchedSchemes}
+                        language={session.language}
+                        citizenName={session.profile.citizenName}
                         isListening={isListening}
                         isSpeaking={voiceState === 'speaking'}
                         onAnswer={handleDocAnswer}
@@ -1113,6 +1238,7 @@ export function App() {
                       {/* Zero-Hallucination Eligibility Audit List */}
                       <ScholarshipResults
                         evaluations={evaluations}
+                        language={session.language}
                         speakingSchemeId={speakingSchemeId}
                         onToggleReadAloud={handleToggleReadAloud}
                         docStatus={docStatus}

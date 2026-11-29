@@ -453,3 +453,25 @@ export function evaluateSchemes(
   });
 }
 
+export interface EvaluationFilterSummary {
+  totalEvaluated: number;
+  eligibleCount: number;
+  potentialCount: number;
+  almostEligibleCount: number;
+  ineligibleFilteredCount: number;
+}
+
+export function summarizeEvaluations(evaluations: SchemeEvaluation[]): EvaluationFilterSummary {
+  const eligibleCount = evaluations.filter((e) => e.status === 'eligible').length;
+  const potentialCount = evaluations.filter((e) => e.status === 'potential').length;
+  const almostEligibleCount = evaluations.filter((e) => e.status === 'almost_eligible').length;
+  const ineligibleFilteredCount = evaluations.filter((e) => e.status === 'ineligible').length;
+  return {
+    totalEvaluated: evaluations.length,
+    eligibleCount,
+    potentialCount,
+    almostEligibleCount,
+    ineligibleFilteredCount
+  };
+}
+

@@ -10,6 +10,7 @@ export interface VoiceListenCallbacks {
   onEnd: () => void;
   onFallbackToLocal?: () => void;
   onVolume?: (normalizedVolume: number) => void;
+  holdToTalk?: boolean;
 }
 
 export function detectTranscriptLanguage(text: string): string {
@@ -331,7 +332,7 @@ export class StreamingVoiceProvider implements VoiceProvider {
           const completeText = normalizeSpeechTranscript(
             mergeDeduplicatedTranscript(finalTranscript, latestInterim)
           );
-          if (completeText) {
+          if (completeText && completeText.trim().length >= 2) {
             const avgConfidence =
               confidenceCount > 0 ? confidenceSum / confidenceCount : 0.92;
             callbacks.onFinal(
@@ -339,6 +340,8 @@ export class StreamingVoiceProvider implements VoiceProvider {
               avgConfidence,
               detectTranscriptLanguage(completeText)
             );
+          } else {
+            callbacks.onError('__EMPTY_CAPTURE__');
           }
           callbacks.onEnd();
         }
@@ -459,6 +462,9 @@ export class CloudTurboVoiceProvider implements VoiceProvider {
           this.mediaRecorder = null;
 
           if (cancelled || (!hasSpoken && !manualStop) || chunks.length === 0) {
+            if (!cancelled) {
+              callbacks.onError('__EMPTY_CAPTURE__');
+            }
             callbacks.onEnd();
             return;
           }
@@ -492,14 +498,14 @@ export class CloudTurboVoiceProvider implements VoiceProvider {
               detectedLanguage?: string;
             };
             const text = (data.text || '').trim();
-            if (text) {
+            if (text.length >= 2) {
               callbacks.onFinal(
                 text,
                 0.96,
                 data.language || data.detectedLanguage || detectTranscriptLanguage(text)
               );
             } else {
-              callbacks.onError('No speech detected — please try again.');
+              callbacks.onError('__EMPTY_CAPTURE__');
             }
           } catch {
             cloudTurboDisabledForSession = true;
@@ -515,9 +521,11 @@ export class CloudTurboVoiceProvider implements VoiceProvider {
         };
 
         recorder.start(200);
-        callbacks.onInterim('Listening… speak naturally');
+        callbacks.onInterim(
+          callbacks.holdToTalk ? 'Listening… release when done' : 'Listening… speak naturally'
+        );
 
-        // Web Audio VAD: 1.6s post-speech silence auto-stop, 6s no-speech timeout, 15s max cap
+        // Web Audio VAD: skipped for auto-stop when holdToTalk is enabled (still drives live volume ring)
         const AudioCtx =
           window.AudioContext ||
           (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -564,28 +572,30 @@ export class CloudTurboVoiceProvider implements VoiceProvider {
               const normalized = Math.min(1, rms * 8);
               callbacks.onVolume?.(normalized);
 
-              const now = performance.now();
-              if (rms >= SPEECH_RMS_THRESHOLD) {
-                hasSpoken = true;
-                silenceStart = null;
-              } else if (hasSpoken) {
-                if (silenceStart === null) {
-                  silenceStart = now;
-                } else if (now - silenceStart >= SILENCE_HOLD_MS) {
+              if (!callbacks.holdToTalk) {
+                const now = performance.now();
+                if (rms >= SPEECH_RMS_THRESHOLD) {
+                  hasSpoken = true;
+                  silenceStart = null;
+                } else if (hasSpoken) {
+                  if (silenceStart === null) {
+                    silenceStart = now;
+                  } else if (now - silenceStart >= SILENCE_HOLD_MS) {
+                    playMicCloseChime();
+                    this.stopListening();
+                    return;
+                  }
+                } else if (now - startedAt >= NO_SPEECH_TIMEOUT_MS) {
                   playMicCloseChime();
                   this.stopListening();
                   return;
                 }
-              } else if (now - startedAt >= NO_SPEECH_TIMEOUT_MS) {
-                playMicCloseChime();
-                this.stopListening();
-                return;
-              }
 
-              if (now - startedAt >= MAX_RECORDING_MS) {
-                playMicCloseChime();
-                this.stopListening();
-                return;
+                if (now - startedAt >= MAX_RECORDING_MS) {
+                  playMicCloseChime();
+                  this.stopListening();
+                  return;
+                }
               }
 
               this.vadRafId = window.requestAnimationFrame(tick);
