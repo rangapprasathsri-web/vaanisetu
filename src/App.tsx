@@ -1449,6 +1449,7 @@ export function App() {
                           {/* Verified Civic Pass Card */}
                           <VerificationExportCard
                             persona={pdfPersona}
+                            categoryLabel={CATEGORY_LABELS[activeCategory]}
                             profile={session.profile}
                             evaluations={evaluations}
                             isConfirmed={session.isConfirmed}

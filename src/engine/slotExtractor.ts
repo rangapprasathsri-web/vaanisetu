@@ -240,8 +240,18 @@ function extractName(text: string): string | null {
   return null;
 }
 
+function normalizeIndicNumberWords(text: string): string {
+  return text
+    .replace(/डेढ़/gu, '1.5')
+    .replace(/एक/gu, '1')
+    .replace(/दो/gu, '2')
+    .replace(/तीन/gu, '3')
+    .replace(/ஒரு|ஒன்று/gu, '1')
+    .replace(/இரண்டு/gu, '2');
+}
+
 function extractIncome(text: string): number | null {
-  const normalized = text
+  const normalized = normalizeIndicNumberWords(text)
     .toLowerCase()
     .replace(/,/g, '')
     .replace(/\bone\s+and\s+a\s+half\b/g, '1.5')
@@ -337,7 +347,8 @@ function extractIncome(text: string): number | null {
 }
 
 function extractLandholdingAcres(text: string): number | null {
-  const acreMatch = text.match(
+  const normalized = normalizeIndicNumberWords(text);
+  const acreMatch = normalized.match(
     /(\d+(?:\.\d+)?)\s*(?:acres?|acre|ஏக்கர்|एकड़|एकर|ఎకరాలు|ఎకరం|ಎಕರೆ|ഏക്കർ|একর)/iu
   );
   if (acreMatch && acreMatch[1]) {
@@ -665,7 +676,9 @@ export function extractSlotsFromUtterance(
   if (
     extractedSlots.includes('landholdingAcres') ||
     extractedSlots.includes('cropType') ||
-    /\b(?:farmer|kisan|farming|vivasaayi)\b|விவசாயி|किसान/iu.test(trimmed)
+    /\b(?:farmer|kisan|farming|vivasaayi)\b|விவசாயி|किसान|ખેડુત|ખેડૂત|કિસાન|शेतकरी|কৃষক|రైతు|കർഷകൻ|ರೈತ|ਕਿਸਾਨ/iu.test(
+      trimmed
+    )
   ) {
     detectedCategory = 'farmer';
   } else if (hasStudentSignal && !hasExplicitStartupSignal) {

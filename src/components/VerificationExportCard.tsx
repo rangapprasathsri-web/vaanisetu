@@ -6,6 +6,7 @@ import { CitizenPersona, CitizenProfile, SchemeEvaluation } from '../types';
 
 interface VerificationExportCardProps {
   persona: CitizenPersona;
+  categoryLabel?: string;
   profile: CitizenProfile;
   evaluations: SchemeEvaluation[];
   isConfirmed: boolean;
@@ -26,6 +27,7 @@ function buildCaseId(profile: CitizenProfile): string {
 
 export function VerificationExportCard({
   persona,
+  categoryLabel,
   profile,
   evaluations,
   isConfirmed,
@@ -67,7 +69,7 @@ export function VerificationExportCard({
         <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
           <div>
             <div className="font-mono text-[10px] uppercase tracking-wider text-[#FAF8F4]/60">
-              Citizen Persona · {PERSONA_SCHEMAS[persona].title}
+              Citizen Persona · {categoryLabel || PERSONA_SCHEMAS[persona].title}
             </div>
             <h2 className="mt-1 font-serif text-3xl tracking-tight text-[#FAF8F4]">
               {profile.citizenName || 'Verified Citizen Applicant'}
