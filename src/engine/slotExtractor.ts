@@ -494,6 +494,39 @@ export function extractSlotsFromUtterance(
     extractedSlots.push('firstGeneration');
   }
 
+  if (
+    /\b(?:disabled|disability|specially[- ]?abled|handicapped|pwd|udid|divyang)\b|மாற்றுத்திறனாளி|दिव्यांग/i.test(
+      trimmed
+    )
+  ) {
+    updated.hasDisability = true;
+    extractedSlots.push('hasDisability');
+  }
+
+  if (
+    /\b(?:orphan|lost\s+(?:both\s+)?parents|armed\s+forces\s+martyr|martyr(?:'s)?\s+child|covid[- ]?(?:orphan|affected))\b|அனாதை|अनाथ|शहीद/i.test(
+      trimmed
+    )
+  ) {
+    updated.isOrphanOrMartyrChild = true;
+    extractedSlots.push('isOrphanOrMartyrChild');
+  }
+
+  if (/\bwidow(?:ed)?\b|விதவை|विधवा/i.test(trimmed)) {
+    updated.isWidow = true;
+    extractedSlots.push('isWidow');
+  }
+
+  if (/\b(?:pregnant|pregnancy|lactating|expecting\s+mother|maternity)\b|கர்ப்பிணி|गर्भवती/i.test(trimmed)) {
+    updated.isPregnantOrLactating = true;
+    extractedSlots.push('isPregnantOrLactating');
+  }
+
+  if (/\b(?:shg|self[- ]?help\s+group)\b|சுயஉதவி|स्वयं\s*सहायता/i.test(trimmed)) {
+    updated.isShgMember = true;
+    extractedSlots.push('isShgMember');
+  }
+
   // Artisan / Small Business slots
   for (const tradeRule of TRADE_RULES) {
     if (tradeRule.patterns.some((re) => re.test(trimmed))) {

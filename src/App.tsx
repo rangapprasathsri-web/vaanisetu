@@ -2,6 +2,8 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
   ArrowRight,
+  Check,
+  Lock,
   Mic,
   RotateCcw,
   Volume2,
@@ -881,7 +883,17 @@ export function App() {
   };
 
   const isListening = voiceState === 'listening';
-  const canConfirm = hasMinimumProfileSignal(session.profile, activeCategory);
+  const hasPendingClarification = useMemo(
+    () =>
+      pendingLowConfSlot !== null ||
+      (Object.keys(session.slotConfidence) as SlotKey[]).some((slot) => {
+        const conf = session.slotConfidence[slot];
+        return typeof conf === 'number' && conf < 80 && !session.confirmedLowConfSlots.includes(slot);
+      }),
+    [pendingLowConfSlot, session.slotConfidence, session.confirmedLowConfSlots]
+  );
+  const canConfirm =
+    hasMinimumProfileSignal(session.profile, activeCategory) && !hasPendingClarification;
   const pdfPersona =
     activeCategory === 'farmer' || activeCategory === 'artisan' ? activeCategory : 'student';
 
@@ -1252,6 +1264,17 @@ export function App() {
                         <span>{isListening ? 'Release to send' : 'Hold to reply'}</span>
                       </button>
 
+                      {pendingLowConfSlot !== null && (
+                        <button
+                          type="button"
+                          onClick={() => processUtterance('Yes', undefined, 0.96)}
+                          className="inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full bg-[#157A54] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#116344]"
+                        >
+                          <Check className="h-4 w-4" />
+                          <span>Yes, Confirm</span>
+                        </button>
+                      )}
+
                       <button
                         type="button"
                         onClick={() => speakAndUpdateState(followUpQuestion, followUpLang, true)}
@@ -1265,60 +1288,88 @@ export function App() {
                 </section>
               )}
 
-                      {/* Voice-First Document Readiness Check & Summary */}
-                      <DocumentReadinessCard
-                        docs={topDocs}
-                        docStatus={docStatus}
-                        currentDocIndex={docCheckIndex}
-                        questionText={
-                          docCheckIndex !== null && topDocs[docCheckIndex]
-                            ? buildDocumentQuestion(topDocs[docCheckIndex].label, session.language)
-                            : null
-                        }
-                        summaryText={docSummaryText}
-                        topSchemes={topMatchedSchemes}
-                        language={session.language}
-                        citizenName={session.profile.citizenName}
-                        isListening={isListening}
-                        isSpeaking={voiceState === 'speaking'}
-                        onAnswer={handleDocAnswer}
-                        onReplay={() => {
-                          if (docCheckIndex !== null && topDocs[docCheckIndex]) {
-                            const q = buildDocumentQuestion(
-                              topDocs[docCheckIndex].label,
-                              session.language
-                            );
-                            speakAndUpdateState(q, session.language, true);
-                          } else if (docSummaryText) {
-                            speakAndUpdateState(docSummaryText, session.language, true);
-                          }
-                        }}
-                        onHoldStart={handleHoldStart}
-                        onHoldEnd={handleHoldEnd}
-                        onRestartCheck={handleRestartDocCheck}
-                      />
+                      {hasPendingClarification ? (
+                        <section
+                          aria-label="Awaiting Confirmation"
+                          className="rounded-3xl border border-[#C87A14]/40 bg-white p-6 shadow-sm"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-[#C87A14]">
+                              <Lock className="h-4 w-4" />
+                              <span>Awaiting Confirmation</span>
+                            </div>
+                            <span className="rounded-full bg-[#C87A14]/10 px-3 py-1 font-mono text-[11px] font-bold text-[#9A3311]">
+                              Provisional Lock
+                            </span>
+                          </div>
+                          <h3 className="mt-3 font-serif text-xl text-[#141413] sm:text-2xl">
+                            Eligibility audit &amp; Civic Pass locked until detail is confirmed
+                          </h3>
+                          <p className="mt-2 text-sm leading-relaxed text-[#57534E]">
+                            We detected a low-confidence value from noisy speech. Confirm with{' '}
+                            <span className="font-semibold text-[#141413]">Yes, Confirm</span> or say
+                            the corrected detail above to unlock verified scheme counts and your
+                            Civic Pass.
+                          </p>
+                        </section>
+                      ) : (
+                        <>
+                          {/* Voice-First Document Readiness Check & Summary */}
+                          <DocumentReadinessCard
+                            docs={topDocs}
+                            docStatus={docStatus}
+                            currentDocIndex={docCheckIndex}
+                            questionText={
+                              docCheckIndex !== null && topDocs[docCheckIndex]
+                                ? buildDocumentQuestion(topDocs[docCheckIndex].label, session.language)
+                                : null
+                            }
+                            summaryText={docSummaryText}
+                            topSchemes={topMatchedSchemes}
+                            language={session.language}
+                            citizenName={session.profile.citizenName}
+                            isListening={isListening}
+                            isSpeaking={voiceState === 'speaking'}
+                            onAnswer={handleDocAnswer}
+                            onReplay={() => {
+                              if (docCheckIndex !== null && topDocs[docCheckIndex]) {
+                                const q = buildDocumentQuestion(
+                                  topDocs[docCheckIndex].label,
+                                  session.language
+                                );
+                                speakAndUpdateState(q, session.language, true);
+                              } else if (docSummaryText) {
+                                speakAndUpdateState(docSummaryText, session.language, true);
+                              }
+                            }}
+                            onHoldStart={handleHoldStart}
+                            onHoldEnd={handleHoldEnd}
+                            onRestartCheck={handleRestartDocCheck}
+                          />
 
-                      {/* Zero-Hallucination Eligibility Audit List */}
-                      <ScholarshipResults
-                        evaluations={evaluations}
-                        language={session.language}
-                        speakingSchemeId={speakingSchemeId}
-                        onToggleReadAloud={handleToggleReadAloud}
-                        docStatus={docStatus}
-                        topSchemeIds={topMatchedSchemes.map((e) => e.scheme.id)}
-                      />
+                          {/* Zero-Hallucination Eligibility Audit List */}
+                          <ScholarshipResults
+                            evaluations={evaluations}
+                            language={session.language}
+                            speakingSchemeId={speakingSchemeId}
+                            onToggleReadAloud={handleToggleReadAloud}
+                            docStatus={docStatus}
+                            topSchemeIds={topMatchedSchemes.map((e) => e.scheme.id)}
+                          />
 
-                      {/* Verified Civic Pass Card */}
-                      <VerificationExportCard
-                        persona={pdfPersona}
-                        profile={session.profile}
-                        evaluations={evaluations}
-                        isConfirmed={session.isConfirmed}
-                        canConfirm={canConfirm}
-                        locale={locale}
-                        onConfirm={handleConfirm}
-                        onDownloadPdf={handleDownloadPdf}
-                      />
+                          {/* Verified Civic Pass Card */}
+                          <VerificationExportCard
+                            persona={pdfPersona}
+                            profile={session.profile}
+                            evaluations={evaluations}
+                            isConfirmed={session.isConfirmed}
+                            canConfirm={canConfirm}
+                            locale={locale}
+                            onConfirm={handleConfirm}
+                            onDownloadPdf={handleDownloadPdf}
+                          />
+                        </>
+                      )}
                     </motion.main>
                   )}
                 </AnimatePresence>

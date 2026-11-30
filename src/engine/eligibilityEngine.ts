@@ -372,6 +372,110 @@ export function evaluateSchemes(
       }
     }
 
+    // 4b. Special Mandatory Eligibility Conditions (strictly never assumed true when omitted)
+    if (rules.requiresOrphanOrMartyr) {
+      if (typeof profile.isOrphanOrMartyrChild === 'boolean') {
+        const ok = profile.isOrphanOrMartyrChild === true;
+        checks.push({
+          id: 'orphan_martyr',
+          label: 'Orphan / Armed Forces / Covid-Affected',
+          passed: ok,
+          detail: ok
+            ? 'Orphan / Armed Forces Martyr / Covid-Affected status verified'
+            : 'Restricted to orphan, armed forces martyr ward, or Covid-affected students'
+        });
+      } else {
+        checks.push({
+          id: 'orphan_martyr',
+          label: 'Orphan / Armed Forces / Covid-Affected',
+          passed: null,
+          detail: 'Requires confirmation: Orphan / Armed Forces / Covid-Affected status'
+        });
+      }
+    }
+
+    if (rules.requiresDisability) {
+      if (typeof profile.hasDisability === 'boolean') {
+        const ok = profile.hasDisability === true;
+        checks.push({
+          id: 'disability',
+          label: 'Disability ≥ 40% (UDID)',
+          passed: ok,
+          detail: ok
+            ? 'Specially-abled (≥40% UDID) status verified'
+            : 'Restricted to specially-abled students with ≥40% disability'
+        });
+      } else {
+        checks.push({
+          id: 'disability',
+          label: 'Disability ≥ 40% (UDID)',
+          passed: null,
+          detail: 'Requires confirmation: ≥40% Disability'
+        });
+      }
+    }
+
+    if (rules.requiresWidow) {
+      if (typeof profile.isWidow === 'boolean') {
+        const ok = profile.isWidow === true;
+        checks.push({
+          id: 'widow',
+          label: 'Widow Status',
+          passed: ok,
+          detail: ok ? 'Widow status verified' : 'Restricted to widows'
+        });
+      } else {
+        checks.push({
+          id: 'widow',
+          label: 'Widow Status',
+          passed: null,
+          detail: 'Requires confirmation: Widow status'
+        });
+      }
+    }
+
+    if (rules.requiresPregnantOrLactating) {
+      if (typeof profile.isPregnantOrLactating === 'boolean') {
+        const ok = profile.isPregnantOrLactating === true;
+        checks.push({
+          id: 'maternity',
+          label: 'Pregnant / Lactating Mother',
+          passed: ok,
+          detail: ok
+            ? 'Expectant / lactating mother status verified'
+            : 'Restricted to pregnant or lactating mothers'
+        });
+      } else {
+        checks.push({
+          id: 'maternity',
+          label: 'Pregnant / Lactating Mother',
+          passed: null,
+          detail: 'Requires confirmation: Pregnant or lactating mother status'
+        });
+      }
+    }
+
+    if (rules.requiresShgMember) {
+      if (typeof profile.isShgMember === 'boolean') {
+        const ok = profile.isShgMember === true;
+        checks.push({
+          id: 'shg_member',
+          label: 'Women SHG Member',
+          passed: ok,
+          detail: ok
+            ? 'Self-Help Group (SHG) membership verified'
+            : 'Requires active Women Self-Help Group (SHG) membership'
+        });
+      } else {
+        checks.push({
+          id: 'shg_member',
+          label: 'Women SHG Member',
+          passed: null,
+          detail: 'Requires confirmation: Women Self-Help Group (SHG) membership'
+        });
+      }
+    }
+
     // 5. Shared Income Ceiling Check
     if (typeof rules.maxIncomeInr === 'number') {
       if (profile.familyIncome !== null) {
@@ -399,9 +503,19 @@ export function evaluateSchemes(
     const failedCount = failedChecks.length;
     const pendingCount = checks.filter((c) => c.passed === null).length;
 
-    // Course/education level, gender, domicile (state), and social category are hard disqualifiers.
+    // Course/education level, gender, domicile (state), social category, and special mandatory statuses are hard disqualifiers.
     // Never mark a scheme almost_eligible if a hard disqualifier fails.
-    const HARD_DISQUALIFIER_IDS = new Set(['course', 'gender', 'state', 'category']);
+    const HARD_DISQUALIFIER_IDS = new Set([
+      'course',
+      'gender',
+      'state',
+      'category',
+      'orphan_martyr',
+      'disability',
+      'widow',
+      'maternity',
+      'shg_member'
+    ]);
     const hasHardDisqualifier = failedChecks.some((c) => HARD_DISQUALIFIER_IDS.has(c.id));
 
     let status: SchemeEvaluation['status'];

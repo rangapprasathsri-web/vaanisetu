@@ -279,5 +279,52 @@ describe('VaaniSetu Multilingual & Code-Mixed Slot Extraction', () => {
     expect(visible.some((e) => e.scheme.id === 'pm-usp-csss-2026' && e.status === 'potential')).toBe(true);
     expect(visible.some((e) => e.scheme.id === 'aicte-pragati-2026' && e.status === 'potential')).toBe(true);
   });
+
+  it('P1 regression: never marks AICTE Swanath or Saksham as eligible without explicit mandatory status', () => {
+    const qaProfile: CitizenProfile = {
+      ...EMPTY_PROFILE,
+      state: 'Tamil Nadu',
+      course: 'ug_engineering',
+      courseLabel: 'B.E. / B.Tech (Engineering)',
+      category: 'OBC',
+      marksPercent: 88,
+      familyIncome: 150000
+    };
+
+    const evals = evaluateSchemes(qaProfile, 'student');
+    const eligibleIds = evals.filter((e) => e.status === 'eligible').map((e) => e.scheme.id);
+
+    expect(eligibleIds).not.toContain('aicte-swanath-2026');
+    expect(eligibleIds).not.toContain('aicte-saksham-2026');
+
+    const swanath = evals.find((e) => e.scheme.id === 'aicte-swanath-2026');
+    expect(swanath?.status).toBe('potential');
+    expect(
+      swanath?.ruleChecks.some(
+        (c) =>
+          c.id === 'orphan_martyr' &&
+          c.passed === null &&
+          c.detail.includes('Requires confirmation')
+      )
+    ).toBe(true);
+
+    const saksham = evals.find((e) => e.scheme.id === 'aicte-saksham-2026');
+    expect(saksham?.status).toBe('potential');
+    expect(
+      saksham?.ruleChecks.some(
+        (c) =>
+          c.id === 'disability' &&
+          c.passed === null &&
+          c.detail.includes('Requires confirmation')
+      )
+    ).toBe(true);
+
+    // Explicitly confirming mandatory attributes unlocks Eligible status
+    const withOrphan = evaluateSchemes({ ...qaProfile, isOrphanOrMartyrChild: true }, 'student');
+    expect(withOrphan.find((e) => e.scheme.id === 'aicte-swanath-2026')?.status).toBe('eligible');
+
+    const withDisability = evaluateSchemes({ ...qaProfile, hasDisability: true }, 'student');
+    expect(withDisability.find((e) => e.scheme.id === 'aicte-saksham-2026')?.status).toBe('eligible');
+  });
 });
 

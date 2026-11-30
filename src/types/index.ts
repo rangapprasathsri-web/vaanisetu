@@ -45,7 +45,12 @@ export type SlotKey =
   | 'tradeType'
   | 'age'
   | 'familyInGovtService'
-  | 'sector';
+  | 'sector'
+  | 'hasDisability'
+  | 'isOrphanOrMartyrChild'
+  | 'isWidow'
+  | 'isPregnantOrLactating'
+  | 'isShgMember';
 
 export interface CitizenProfile {
   citizenName: string;
@@ -68,6 +73,12 @@ export interface CitizenProfile {
   familyInGovtService: boolean | null;
   // Startup / Skilling / Professional
   sector: string;
+  // Special Mandatory Eligibility Attributes (must be explicitly verified, never assumed true)
+  hasDisability?: boolean | null;
+  isOrphanOrMartyrChild?: boolean | null;
+  isWidow?: boolean | null;
+  isPregnantOrLactating?: boolean | null;
+  isShgMember?: boolean | null;
 }
 
 export interface SchemeDefinition {
@@ -106,6 +117,12 @@ export interface SchemeDefinition {
     disallowGovtFamilyMember?: boolean;
     // Startup / Skilling
     requiresSector?: boolean;
+    // Special Mandatory Conditions (must be explicitly confirmed)
+    requiresDisability?: boolean;
+    requiresOrphanOrMartyr?: boolean;
+    requiresWidow?: boolean;
+    requiresPregnantOrLactating?: boolean;
+    requiresShgMember?: boolean;
   };
 }
 

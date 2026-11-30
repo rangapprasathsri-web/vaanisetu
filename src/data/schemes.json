@@ -845,7 +845,8 @@
         "All India"
       ],
       "maxIncomeInr": 800000,
-      "minMarksPercent": 50
+      "minMarksPercent": 50,
+      "requiresOrphanOrMartyr": true
     },
     "officialFee": "₹0 (Free on NSP)",
     "helpline": "011-29581000",
@@ -1101,7 +1102,8 @@
         "All India"
       ],
       "maxIncomeInr": 800000,
-      "minMarksPercent": 45
+      "minMarksPercent": 45,
+      "requiresDisability": true
     }
   },
   {
@@ -1298,7 +1300,8 @@
       "eligibleGenders": [
         "Female"
       ],
-      "maxIncomeInr": 800000
+      "maxIncomeInr": 800000,
+      "requiresPregnantOrLactating": true
     }
   },
   {
@@ -1331,7 +1334,8 @@
       "eligibleGenders": [
         "Female"
       ],
-      "maxIncomeInr": 300000
+      "maxIncomeInr": 300000,
+      "requiresShgMember": true
     }
   },
   {
@@ -1498,7 +1502,8 @@
         "Female"
       ],
       "minAge": 40,
-      "maxIncomeInr": 200000
+      "maxIncomeInr": 200000,
+      "requiresWidow": true
     }
   },
   {

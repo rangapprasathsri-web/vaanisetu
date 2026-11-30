@@ -22,7 +22,12 @@ export const EMPTY_PROFILE: CitizenProfile = {
   tradeType: '',
   age: null,
   familyInGovtService: null,
-  sector: ''
+  sector: '',
+  hasDisability: null,
+  isOrphanOrMartyrChild: null,
+  isWidow: null,
+  isPregnantOrLactating: null,
+  isShgMember: null
 };
 
 export const DEFAULT_SESSION_STATE: VaaniSessionState = {
