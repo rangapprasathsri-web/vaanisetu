@@ -5,6 +5,7 @@ import { normalizeLangCode } from './speakText';
 export interface FollowUpResult {
   question: string;
   pendingLowConfSlot: SlotKey | null;
+  targetSlot?: SlotKey | null;
 }
 
 const AFFIRMATIVE_RE =
@@ -259,6 +260,25 @@ const MISSING_RULE_QUESTIONS: Record<string, Partial<Record<LanguageCode, string
 
 const RULE_PRIORITY = ['state', 'income', 'marks', 'category', 'gender'];
 
+const RULE_ID_TO_SLOT: Record<string, SlotKey> = {
+  state: 'state',
+  income: 'familyIncome',
+  marks: 'marksPercent',
+  category: 'category',
+  gender: 'gender',
+  landholding: 'landholdingAcres',
+  crop: 'cropType',
+  govt_school: 'govtSchool',
+  first_gen: 'firstGeneration',
+  age: 'age',
+  disability: 'hasDisability',
+  orphan_martyr: 'isOrphanOrMartyrChild',
+  widow: 'isWidow',
+  maternity: 'isPregnantOrLactating',
+  shg_member: 'isShgMember',
+  rural_household: 'isRuralHousehold'
+};
+
 /**
  * Picks ONE highest-priority conversational question across 11 Indian languages:
  * Priority 1: Confirm a single low-confidence extracted slot.
@@ -279,7 +299,7 @@ export function buildNextFollowUpQuestion(params: {
     if (typeof conf === 'number' && conf < 80 && !confirmedLowConfSlots.includes(key)) {
       const q = formatSlotConfirmationQuestion(key, profile, lang);
       if (q) {
-        return { question: q, pendingLowConfSlot: key };
+        return { question: q, pendingLowConfSlot: key, targetSlot: key };
       }
     }
   }
@@ -312,7 +332,8 @@ export function buildNextFollowUpQuestion(params: {
   const ruleTemplates = MISSING_RULE_QUESTIONS[topRule];
   return {
     question: ruleTemplates[lang] || ruleTemplates.en,
-    pendingLowConfSlot: null
+    pendingLowConfSlot: null,
+    targetSlot: RULE_ID_TO_SLOT[topRule] ?? null
   };
 }
 

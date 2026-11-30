@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import schemesData from '../../data/schemes.json';
 import { EMPTY_PROFILE } from '../../services/db';
 import { CitizenProfile, SchemeDefinition } from '../../types';
+import { buildNextFollowUpQuestion } from '../../utils/followUpQuestions';
 import { evaluateSchemes } from '../eligibilityEngine';
+import { extractSlotsFromUtterance } from '../slotExtractor';
 
 const ALL_SCHEMES = schemesData as SchemeDefinition[];
 
@@ -139,6 +141,45 @@ describe('Full 44-Scheme Catalog Audit (Zero False Positives)', () => {
         'eligible'
       );
     }
+  });
+
+  it('VS-02 & VS-03: parses spoken word-number income/acres, clears active income follow-up, and avoids defaulting unrecognized speech to student', () => {
+    const initial = extractSlotsFromUtterance('I am a 2nd year B.Tech student in Tamil Nadu, OBC, 88 percent.', {
+      ...EMPTY_PROFILE
+    });
+    const evalsBefore = evaluateSchemes(initial.updatedProfile, 'student');
+    const q1 = buildNextFollowUpQuestion({
+      profile: initial.updatedProfile,
+      slotConfidence: {},
+      confirmedLowConfSlots: [],
+      evaluations: evalsBefore,
+      lang: 'en'
+    });
+    expect(q1?.targetSlot).toBe('familyIncome');
+
+    const followUpReply = extractSlotsFromUtterance(
+      'My total annual family income is one lakh rupees',
+      initial.updatedProfile,
+      q1?.targetSlot
+    );
+    expect(followUpReply.updatedProfile.familyIncome).toBe(100000);
+    expect(followUpReply.extractedSlots).toContain('familyIncome');
+
+    const evalsAfter = evaluateSchemes(followUpReply.updatedProfile, 'student');
+    const q2 = buildNextFollowUpQuestion({
+      profile: followUpReply.updatedProfile,
+      slotConfidence: {},
+      confirmedLowConfSlots: [],
+      evaluations: evalsAfter,
+      lang: 'en'
+    });
+    expect(q2?.targetSlot).not.toBe('familyIncome');
+
+    const farmerAcres = extractSlotsFromUtterance('two acres', { ...EMPTY_PROFILE }, 'landholdingAcres');
+    expect(farmerAcres.updatedProfile.landholdingAcres).toBe(2);
+
+    const unrecognized = extractSlotsFromUtterance('Hello, can you help me?', { ...EMPTY_PROFILE });
+    expect(unrecognized.detectedCategory).toBeNull();
   });
 });
 

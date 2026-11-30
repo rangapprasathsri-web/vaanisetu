@@ -241,8 +241,39 @@ function extractName(text: string): string | null {
 }
 
 function extractIncome(text: string): number | null {
-  const normalized = text.toLowerCase().replace(/,/g, '');
+  const normalized = text
+    .toLowerCase()
+    .replace(/,/g, '')
+    .replace(/\bone\s+and\s+a\s+half\b/g, '1.5')
+    .replace(/\btwo\s+and\s+a\s+half\b/g, '2.5')
+    .replace(/\ba\s+lakh\b/g, '1 lakh')
+    .replace(/\ba\s+crore\b/g, '1 crore');
+
   const wordNumMap: Record<string, number> = {
+    half: 0.5,
+    one: 1,
+    two: 2,
+    three: 3,
+    four: 4,
+    five: 5,
+    six: 6,
+    seven: 7,
+    eight: 8,
+    nine: 9,
+    ten: 10,
+    eleven: 11,
+    twelve: 12,
+    fifteen: 15,
+    twenty: 20,
+    'twenty-five': 25,
+    'twenty five': 25,
+    thirty: 30,
+    forty: 40,
+    fifty: 50,
+    sixty: 60,
+    seventy: 70,
+    eighty: 80,
+    ninety: 90,
     dedh: 1.5,
     'डेढ़': 1.5,
     dhai: 2.5,
@@ -312,6 +343,35 @@ function extractLandholdingAcres(text: string): number | null {
   if (acreMatch && acreMatch[1]) {
     const val = parseFloat(acreMatch[1]);
     if (!Number.isNaN(val) && val >= 0) return Math.round(val * 100) / 100;
+  }
+
+  const wordAcres: Record<string, number> = {
+    half: 0.5,
+    one: 1,
+    oru: 1,
+    ek: 1,
+    two: 2,
+    rendu: 2,
+    do: 2,
+    three: 3,
+    moonu: 3,
+    teen: 3,
+    four: 4,
+    five: 5,
+    six: 6,
+    seven: 7,
+    eight: 8,
+    nine: 9,
+    ten: 10
+  };
+  const wordAcreMatch = text
+    .toLowerCase()
+    .match(
+      /\b(half|one|oru|ek|two|rendu|do|three|moonu|teen|four|five|six|seven|eight|nine|ten)\s*(?:acres?|acre|ஏக்கர்|एकड़|एकर|ఎకరాలు|ఎకరం|ಎಕರೆ|ഏക്കർ|একর)/iu
+    );
+  if (wordAcreMatch && wordAcreMatch[1]) {
+    const val = wordAcres[wordAcreMatch[1].toLowerCase()];
+    if (typeof val === 'number') return val;
   }
 
   const hectareMatch = text.match(
@@ -402,7 +462,8 @@ function extractGender(text: string): Gender | null {
 
 export function extractSlotsFromUtterance(
   text: string,
-  currentProfile: CitizenProfile
+  currentProfile: CitizenProfile,
+  expectedSlot?: SlotKey | null
 ): ExtractionResult {
   const trimmed = text.trim();
   const normalized = trimmed.toLowerCase();
@@ -437,6 +498,15 @@ export function extractSlotsFromUtterance(
   if (income !== null) {
     updated.familyIncome = income;
     extractedSlots.push('familyIncome');
+  } else if (expectedSlot === 'familyIncome') {
+    const bareNum = trimmed.replace(/,/g, '').match(/\b(\d{4,7})\b/);
+    if (bareNum) {
+      const val = parseInt(bareNum[1], 10);
+      if (!Number.isNaN(val) && val >= 1000) {
+        updated.familyIncome = val;
+        extractedSlots.push('familyIncome');
+      }
+    }
   }
 
   // Farmer slots
@@ -444,6 +514,15 @@ export function extractSlotsFromUtterance(
   if (acres !== null) {
     updated.landholdingAcres = acres;
     extractedSlots.push('landholdingAcres');
+  } else if (expectedSlot === 'landholdingAcres') {
+    const bareAcre = trimmed.match(/\b(\d+(?:\.\d+)?)\b/);
+    if (bareAcre) {
+      const val = parseFloat(bareAcre[1]);
+      if (!Number.isNaN(val) && val >= 0 && val <= 500) {
+        updated.landholdingAcres = Math.round(val * 100) / 100;
+        extractedSlots.push('landholdingAcres');
+      }
+    }
   }
 
   for (const cropRule of CROP_RULES) {

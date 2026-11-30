@@ -174,6 +174,7 @@ export function App() {
   const [followUpQuestion, setFollowUpQuestion] = useState<string | null>(null);
   const [followUpLang, setFollowUpLang] = useState<LanguageCode>('en');
   const [pendingLowConfSlot, setPendingLowConfSlot] = useState<SlotKey | null>(null);
+  const [activeFollowUpSlot, setActiveFollowUpSlot] = useState<SlotKey | null>(null);
   const [docStatus, setDocStatus] = useState<Record<string, DocCheckStatus>>({});
   const [docCheckIndex, setDocCheckIndex] = useState<number | null>(null);
   const [docSummaryText, setDocSummaryText] = useState<string | null>(null);
@@ -483,6 +484,7 @@ export function App() {
               : activeLocale.prompts.askConfirm);
 
           setPendingLowConfSlot(nextFollowUpObj?.pendingLowConfSlot ?? null);
+          setActiveFollowUpSlot(nextFollowUpObj?.targetSlot ?? null);
           setFollowUpQuestion(nextFollowUpObj?.question ?? null);
           setFollowUpLang(spokenLangCode);
           const nextDocs = extractTopDocuments(nextEvals, 5);
@@ -519,15 +521,60 @@ export function App() {
           };
         }
 
-        const result = extractSlotsFromUtterance(text, prev.profile);
+        const result = extractSlotsFromUtterance(text, prev.profile, activeFollowUpSlot);
+
+        const hasClearProfileSignal = hasMinimumProfileSignal(
+          result.updatedProfile,
+          result.detectedCategory ?? 'general'
+        );
+
+        // VS-03: Never silently default ambiguous/unrecognized transcripts to Education/Student
+        if (
+          prev.transcript.length === 0 &&
+          result.detectedCategory === null &&
+          !hasClearProfileSignal &&
+          !result.isResetCommand
+        ) {
+          const clarifyText =
+            spokenLangCode === 'ta'
+              ? 'நீங்கள் மாணவர் உதவித்தொகை, விவசாயி திட்டங்கள், கைவினைஞர் கடன், அல்லது பொது நலத் திட்டங்களில் எதைத் தேடுகிறீர்கள்?'
+              : spokenLangCode === 'hi'
+                ? 'क्या आप छात्रवृत्ति, किसान योजना, कारीगर ऋण, या सामान्य कल्याण योजनाओं की जानकारी चाहते हैं?'
+                : 'Are you looking for student scholarships, farmer schemes, artisan loans, or general welfare support?';
+
+          setPendingLowConfSlot(null);
+          setActiveFollowUpSlot(null);
+          setFollowUpQuestion(clarifyText);
+          setFollowUpLang(spokenLangCode);
+          speakAndUpdateState(clarifyText, spokenLangCode, prev.ttsEnabled);
+
+          const userEntry: TranscriptEntry = {
+            id: `u-${Date.now()}`,
+            speaker: 'user',
+            text,
+            timestamp: Date.now(),
+            langTag: resolvedLang,
+            extractedSlots: result.extractedSlots,
+            confidence: confPercent
+          };
+
+          return {
+            ...prev,
+            language: spokenLangCode,
+            counselorCategory: 'general',
+            transcript: [...prev.transcript, userEntry]
+          };
+        }
 
         const nextCategory: ScreeningCategory =
-          result.detectedCategory ?? prev.counselorCategory ?? 'general';
+          result.detectedCategory ??
+          (prev.transcript.length === 0 ? 'general' : prev.counselorCategory ?? 'general');
 
         if (result.isResetCommand) {
           stopSpeaking();
           languageRef.current = 'en';
           setPendingLowConfSlot(null);
+          setActiveFollowUpSlot(null);
           setFollowUpQuestion(null);
           setFollowUpLang('en');
           setDocStatus({});
@@ -604,6 +651,7 @@ export function App() {
           docCheckIndex === null;
 
         setPendingLowConfSlot(nextFollowUpObj?.pendingLowConfSlot ?? null);
+        setActiveFollowUpSlot(nextFollowUpObj?.targetSlot ?? null);
         setFollowUpQuestion(nextFollowUp);
         setFollowUpLang(spokenLangCode);
 
@@ -1142,7 +1190,7 @@ export function App() {
                         </span>
                         <span className="inline-flex items-center gap-2 whitespace-nowrap">
                           <span className="h-1.5 w-1.5 rounded-full bg-[#E85D2A]" />
-                          100% Local · Zero API Keys
+                          100% Local Rule Engine · Zero User API Keys
                         </span>
                       </div>
                     </motion.main>

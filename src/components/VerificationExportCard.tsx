@@ -36,7 +36,7 @@ export function VerificationExportCard({
 }: VerificationExportCardProps) {
   const eligibleSchemes = evaluations.filter((e) => e.status === 'eligible');
   const potentialSchemes = evaluations.filter((e) => e.status === 'potential');
-  const passSchemes = eligibleSchemes.length > 0 ? eligibleSchemes : potentialSchemes;
+  const passSchemes = eligibleSchemes;
   const checklistDocs = Array.from(
     new Set(
       passSchemes
@@ -108,7 +108,11 @@ export function VerificationExportCard({
                   </li>
                 ))}
               {passSchemes.length === 0 && (
-                <li className="text-[#FAF8F4]/55">Complete voice or form slots to populate.</li>
+                <li className="text-[#FAF8F4]/55">
+                  {potentialSchemes.length > 0
+                    ? `No verified eligible schemes yet (${potentialSchemes.length} pending confirmation).`
+                    : 'Complete voice or form slots to populate.'}
+                </li>
               )}
             </ul>
           </div>

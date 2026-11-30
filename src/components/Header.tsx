@@ -83,8 +83,8 @@ export function Header({
             aria-pressed={simulatedOffline}
             title={
               isEffectiveOnline
-                ? 'Online · IndexedDB Synced (Tap to test Offline Edge Mode)'
-                : 'Offline Edge Mode · IndexedDB Active (Tap to go Online)'
+                ? 'Online · Cloud Voice ASR + 100% Local Rule Engine (IndexedDB Synced)'
+                : 'Offline Edge Mode · Local Voice & Rule Engine Active (Tap to go Online)'
             }
             aria-label={isEffectiveOnline ? 'Online status' : 'Offline status'}
             className="inline-flex h-5 w-5 items-center justify-center rounded-full md:hidden"
@@ -106,8 +106,8 @@ export function Header({
             aria-pressed={simulatedOffline}
             title={
               isEffectiveOnline
-                ? 'Online · IndexedDB Synced (Click to test Offline Edge Mode)'
-                : 'Offline Edge Mode · IndexedDB Active (Click to go Online)'
+                ? 'Online · Cloud Voice ASR + 100% Local Rule Engine (Click to test Offline Edge Mode)'
+                : 'Offline Edge Mode · Local Voice & Rule Engine Active (Click to go Online)'
             }
             className={`hidden items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 font-mono text-[11px] font-medium backdrop-blur-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C87A14] md:inline-flex ${
               isEffectiveOnline
