@@ -47,7 +47,7 @@ const CANONICAL_RULES: CanonicalRule[] = [
   },
   {
     key: 'land_record',
-    label: 'Land Record (Patta / Khatauni)',
+    label: 'Land Ownership Proof (Patta / Chitta / Khasra)',
     patterns: [/\bland\b/i, /\bpatta\b/i, /\bkhatauni\b/i, /\bror\b/i, /\bchitta\b/i]
   },
   {

@@ -84,6 +84,18 @@ export function DocumentReadinessCard({
   };
 
   const isChecking = currentDocIndex !== null && currentDocIndex < docs.length;
+  const currentDoc = isChecking ? docs[currentDocIndex] : null;
+  const neededForNames = currentDoc
+    ? currentDoc.schemeIds
+        .map((id) => topSchemes.find((ev) => ev.scheme.id === id)?.scheme.name)
+        .filter((name): name is string => Boolean(name))
+    : [];
+  const neededForPrefix =
+    language === 'ta'
+      ? 'தேவைப்படும் திட்டம்:'
+      : language === 'hi'
+        ? 'आवश्यक योजना:'
+        : 'Needed for:';
   const readyDocs = docs.filter((d) => docStatus[d.key] === 'ready');
   const missingDocs = docs.filter((d) => docStatus[d.key] === 'missing');
   const isComplete = !isChecking && Object.keys(docStatus).length > 0;
@@ -110,6 +122,15 @@ export function DocumentReadinessCard({
           <p className="font-serif text-xl leading-snug text-[#141413] sm:text-2xl">
             {questionText}
           </p>
+
+          {neededForNames.length > 0 && (
+            <p
+              className="truncate text-xs font-medium text-[#6B6760]"
+              title={`${neededForPrefix} ${neededForNames.join(', ')}`}
+            >
+              {neededForPrefix} {neededForNames.join(', ')}
+            </p>
+          )}
 
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
             <button
