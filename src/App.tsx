@@ -179,6 +179,16 @@ export function App() {
   const [docSummaryText, setDocSummaryText] = useState<string | null>(null);
   const [authUser, setAuthUser] = useState<LocalAuthUser | null>(() => loadSavedAuthUser());
   const [showSplash, setShowSplash] = useState(true);
+  const [playEntrance] = useState<boolean>(() => {
+    try {
+      if (typeof sessionStorage === 'undefined') return false;
+      if (sessionStorage.getItem('vaanisetu_entrance_seen') === '1') return false;
+      sessionStorage.setItem('vaanisetu_entrance_seen', '1');
+      return true;
+    } catch {
+      return false;
+    }
+  });
   const [view, setView] = useState<'landing' | 'login' | 'dashboard'>(() =>
     loadSavedAuthUser() ? 'dashboard' : 'landing'
   );
@@ -896,6 +906,7 @@ export function App() {
     hasMinimumProfileSignal(session.profile, activeCategory) && !hasPendingClarification;
   const pdfPersona =
     activeCategory === 'farmer' || activeCategory === 'artisan' ? activeCategory : 'student';
+  const entranceActive = playEntrance && !showSplash;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -924,7 +935,9 @@ export function App() {
       </AnimatePresence>
 
       <div id="top" className="relative min-h-screen text-[#141413]">
-        <AcousticWaveCanvas voiceState={voiceState} />
+        <div className={entranceActive ? 'sarvam-ribbon-sweep' : undefined}>
+          <AcousticWaveCanvas voiceState={voiceState} />
+        </div>
 
         <div className="relative z-10">
           <AnimatePresence mode="wait">
@@ -979,7 +992,7 @@ export function App() {
                       className="relative mx-auto flex min-h-[82vh] w-full flex-col items-center justify-center px-4 py-8 text-center"
                     >
                       {/* Floating "Voices of Bharat" Margin Chips (Desktop Only, Viewport-Safe Outer Positioning) */}
-                      {MARGIN_VOICE_CHIPS.map((chip) => (
+                      {MARGIN_VOICE_CHIPS.map((chip, idx) => (
                         <motion.button
                           key={chip.id}
                           type="button"
@@ -991,7 +1004,8 @@ export function App() {
                             repeat: Infinity,
                             ease: 'easeInOut'
                           }}
-                          className={`absolute ${chip.positionClass} z-20 hidden xl:flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-2xl border border-[#141413]/10 bg-white/60 px-4 py-2.5 text-xs shadow-sm backdrop-blur-md transition-all will-change-transform hover:scale-105 hover:bg-white/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E85D2A]`}
+                          style={entranceActive ? { animationDelay: `${460 + idx * 60}ms` } : undefined}
+                          className={`absolute ${chip.positionClass} z-20 hidden xl:flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-2xl border border-[#141413]/10 bg-white/60 px-4 py-2.5 text-xs shadow-sm backdrop-blur-md transition-all will-change-transform hover:scale-105 hover:bg-white/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E85D2A] ${entranceActive ? 'sarvam-chip-stagger' : ''}`}
                         >
                           <span className="font-mono text-[10.5px] font-bold text-[#E85D2A]">
                             {chip.lang}
@@ -1001,6 +1015,14 @@ export function App() {
                         </motion.button>
                       ))}
 
+                      {/* Sarvam-style ambient terracotta & forest-green radial aura */}
+                      <div
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute left-1/2 top-1/2 -z-0 h-[440px] w-[440px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle_at_38%_42%,rgba(232,93,42,0.16),transparent_55%),radial-gradient(circle_at_66%_58%,rgba(21,122,84,0.12),transparent_60%)] blur-2xl sm:h-[580px] sm:w-[580px] ${
+                          entranceActive ? 'sarvam-aura-bloom' : ''
+                        }`}
+                      />
+
                       <div className="relative w-full max-w-xl overflow-hidden rounded-3xl border border-white/80 bg-white/45 px-6 py-10 shadow-[0_12px_48px_rgba(20,20,19,0.08)] backdrop-blur-2xl sm:px-10 sm:py-12">
                         {/* Specular top-edge highlight */}
                         <div
@@ -1008,22 +1030,38 @@ export function App() {
                           className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent"
                         />
 
-                        <h1 className="font-serif text-4xl tracking-tight text-[#141413] sm:text-5xl">
+                        <h1
+                          className={`font-serif text-4xl tracking-tight text-[#141413] sm:text-5xl ${
+                            entranceActive ? 'sarvam-editorial-reveal' : ''
+                          }`}
+                        >
                           Speak your need. <span className="italic text-[#E85D2A]">Skip the form.</span>
                         </h1>
 
-                        <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-[#57534E] sm:text-base">
+                        <p
+                          className={`mx-auto mt-3 max-w-md text-sm leading-relaxed text-[#57534E] sm:text-base ${
+                            entranceActive ? 'sarvam-editorial-reveal-sub' : ''
+                          }`}
+                        >
                           Voice-first access to Indian government &amp; civic services — in your language, even offline.
                         </p>
 
                         {/* Liquid Morphing Voice Orb (Hold-to-Speak) */}
-                        <LiquidVoiceOrb
-                          voiceState={voiceState}
-                          speechSupported={speechSupported}
-                          micVolume={micVolume}
-                          onHoldStart={handleHoldStart}
-                          onHoldEnd={handleHoldEnd}
-                        />
+                        <div className={`relative inline-flex items-center justify-center ${entranceActive ? 'sarvam-orb-scale' : ''}`}>
+                          {entranceActive && (
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute top-10 h-32 w-32 rounded-full border-2 border-[#E85D2A]/45 sarvam-orb-wake-ring"
+                            />
+                          )}
+                          <LiquidVoiceOrb
+                            voiceState={voiceState}
+                            speechSupported={speechSupported}
+                            micVolume={micVolume}
+                            onHoldStart={handleHoldStart}
+                            onHoldEnd={handleHoldEnd}
+                          />
+                        </div>
 
                         {/* Single Clean Hold-to-Speak Helper Line */}
                         <div className="mt-6 flex flex-col items-center">
@@ -1076,12 +1114,15 @@ export function App() {
 
                         {/* 4 Tactile Frosted Glass Sample Chips */}
                         <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-                          {UNIVERSAL_QUICK_SAMPLES.map((chip) => (
+                          {UNIVERSAL_QUICK_SAMPLES.map((chip, idx) => (
                             <button
                               key={chip.id}
                               type="button"
                               onClick={() => handleSampleChip(chip)}
-                              className="whitespace-nowrap rounded-full border border-[#141413]/10 bg-white/70 px-3.5 py-1.5 text-xs font-medium text-[#141413] backdrop-blur-md transition-all hover:-translate-y-0.5 hover:bg-white/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E85D2A]"
+                              style={entranceActive ? { animationDelay: `${500 + idx * 60}ms` } : undefined}
+                              className={`whitespace-nowrap rounded-full border border-[#141413]/10 bg-white/70 px-3.5 py-1.5 text-xs font-medium text-[#141413] backdrop-blur-md transition-all hover:-translate-y-0.5 hover:bg-white/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E85D2A] ${
+                                entranceActive ? 'sarvam-chip-stagger' : ''
+                              }`}
                             >
                               {chip.chipLabel}
                             </button>

@@ -78,9 +78,120 @@
   animation-play-state: paused;
 }
 
+/* Sarvam AI-inspired initial entrance sequence (pure CSS, non-blocking) */
+@keyframes sarvam-aura-bloom {
+  0% {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes sarvam-ribbon-sweep {
+  0% {
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(0 0% 0 0);
+  }
+}
+
+@keyframes sarvam-editorial-reveal {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes sarvam-orb-scale {
+  0% {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes sarvam-orb-wake-ring {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.88);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.42);
+  }
+}
+
+@keyframes sarvam-chip-stagger {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sarvam-aura-bloom {
+  animation: sarvam-aura-bloom 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sarvam-ribbon-sweep {
+  animation: sarvam-ribbon-sweep 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sarvam-editorial-reveal {
+  animation: sarvam-editorial-reveal 550ms cubic-bezier(0.22, 1, 0.36, 1) 150ms both;
+}
+
+.sarvam-editorial-reveal-sub {
+  animation: sarvam-editorial-reveal 550ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
+}
+
+.sarvam-orb-scale {
+  animation: sarvam-orb-scale 550ms cubic-bezier(0.22, 1, 0.36, 1) 400ms both;
+}
+
+.sarvam-orb-wake-ring {
+  animation: sarvam-orb-wake-ring 950ms cubic-bezier(0.22, 1, 0.36, 1) 480ms both;
+}
+
+.sarvam-chip-stagger {
+  animation: sarvam-chip-stagger 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-vaani-marquee {
-    animation: none;
+  .animate-vaani-marquee,
+  .sarvam-aura-bloom,
+  .sarvam-ribbon-sweep,
+  .sarvam-editorial-reveal,
+  .sarvam-editorial-reveal-sub,
+  .sarvam-orb-scale,
+  .sarvam-orb-wake-ring,
+  .sarvam-chip-stagger {
+    animation: none !important;
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+    clip-path: none !important;
+  }
+  .sarvam-orb-wake-ring {
+    opacity: 0 !important;
   }
   *,
   *::before,
