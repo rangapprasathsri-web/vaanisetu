@@ -196,6 +196,7 @@ export function App() {
 
   const abortMicRef = useRef<(() => void) | null>(null);
   const holdStartTimeRef = useRef<number>(0);
+  const spaceHeldRef = useRef(false);
   const ignoreCaptureRef = useRef(false);
   const languageRef = useRef<LanguageCode>(session.language);
 
@@ -777,6 +778,53 @@ export function App() {
     }
   }, [startCapture, voiceState]);
 
+  useEffect(() => {
+    if (view !== 'dashboard') return;
+
+    const isInteractiveElement = (el: EventTarget | null): boolean => {
+      if (!(el instanceof HTMLElement)) return false;
+      const tag = el.tagName;
+      return (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        tag === 'BUTTON' ||
+        tag === 'A' ||
+        el.isContentEditable
+      );
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (isInteractiveElement(e.target)) return;
+      e.preventDefault();
+      if (!spaceHeldRef.current) {
+        spaceHeldRef.current = true;
+        handleHoldStart();
+      }
+    };
+
+    const releaseSpace = (e?: KeyboardEvent) => {
+      if (e && e.code !== 'Space') return;
+      if (spaceHeldRef.current) {
+        if (e) e.preventDefault();
+        spaceHeldRef.current = false;
+        handleHoldEnd();
+      }
+    };
+
+    const onBlur = () => releaseSpace();
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', releaseSpace);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', releaseSpace);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [view, handleHoldStart, handleHoldEnd]);
+
   const handleToggleReadAloud = useCallback(
     (evaluation: SchemeEvaluation, langOverride?: LanguageCode) => {
       const activeLang = langOverride || languageRef.current;
@@ -1121,10 +1169,19 @@ export function App() {
                                   ? 'सुन रहा है… भेजने के लिए छोड़ें'
                                   : 'Listening… release to send'
                               : session.language === 'ta'
-                                ? 'பேச அழுத்திப் பிடிக்கவும் • தமிழ், இந்தி & ஆங்கிலம் தானாக அறியப்படும்'
+                                ? 'பேச அழுத்திப் பிடிக்கவும்'
                                 : session.language === 'hi'
-                                  ? 'बोलने के लिए दबाकर रखें • तमिल, हिंदी और अंग्रेज़ी स्वतः पहचान'
-                                  : 'Hold to speak • Auto-detects Tamil, Hindi & English'}
+                                  ? 'बोलने के लिए दबाकर रखें'
+                                  : 'Hold to speak'}
+                            {!isListening && (
+                              <span className="hidden lg:inline">
+                                {session.language === 'ta'
+                                  ? ' · Space அழுத்திப் பிடிக்கவும்'
+                                  : session.language === 'hi'
+                                    ? ' · Space दबाकर रखें'
+                                    : ' · Or hold Space'}
+                              </span>
+                            )}
                           </p>
                         </div>
 
