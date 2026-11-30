@@ -176,6 +176,7 @@ export function App() {
   const [docCheckIndex, setDocCheckIndex] = useState<number | null>(null);
   const [docSummaryText, setDocSummaryText] = useState<string | null>(null);
   const [authUser, setAuthUser] = useState<LocalAuthUser | null>(() => loadSavedAuthUser());
+  const [showSplash, setShowSplash] = useState(true);
   const [view, setView] = useState<'landing' | 'login' | 'dashboard'>(() =>
     loadSavedAuthUser() ? 'dashboard' : 'landing'
   );
@@ -226,6 +227,11 @@ export function App() {
     return () => {
       active = false;
     };
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowSplash(false), 1250);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -881,6 +887,30 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+      <AnimatePresence>
+        {showSplash && (
+          <motion.div
+            key="vaanisetu-intro-splash"
+            initial={{ opacity: 1 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.65, ease: 'easeInOut' }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#FAF8F4]"
+            aria-hidden="true"
+          >
+            <motion.img
+              src="/vaanisetu-logo.jpg"
+              alt="VaaniSetu"
+              initial={{ opacity: 0, scale: 0.92 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 1.04 }}
+              transition={{ duration: 0.6, ease: 'easeOut' }}
+              className="h-56 w-56 object-contain sm:h-72 sm:w-72"
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <div id="top" className="relative min-h-screen text-[#141413]">
         <AcousticWaveCanvas voiceState={voiceState} />
 
