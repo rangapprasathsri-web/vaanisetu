@@ -1,72 +1,88 @@
-# VaaniSetu — Voice-First Multilingual Civic & Welfare Eligibility Bridge
+# VaaniSetu — Speak Your Need. Skip the Form.
 
-- **Live Demo URL:** [https://vaanisetu-five.vercel.app/](https://vaanisetu-five.vercel.app/)
-- **YouTube Walkthrough:** `[Add YouTube Walkthrough Link Here]`
+Voice-first access to 44+ verified Indian government & civic welfare schemes — in Tamil, Tanglish, Hindi, Hinglish, and English.
+
+Built for the **Wispr × Scaler Hackathon (Round 2 — Civic Services Track)**.
+
+- **Live Deployed App:** https://vaanisetu-five.vercel.app/
+- **Walkthrough Video (YouTube):** [Insert Public YouTube URL]
+- **Idea Deck:** `vaanisetu_submission_doc.pdf`
 
 ---
 
-## Quick Start (Zero API Keys Required)
+## Why VaaniSetu?
 
-Run VaaniSetu locally in two commands with **no `.env` file** and **no API keys**:
+Over 800M+ Indians navigate welfare portals designed for English keyboards and dense bureaucratic forms. Citizens lose benefits due to form literacy barriers, repeated e-Sevai / CSC counter rejections over missing documents, and middlemen charging illegal fees for free ₹0 schemes.
+
+VaaniSetu solves this with:
+
+- **Hold-to-Speak Regional Voice Intake:** Auto-detects Indian languages and code-mixed speech (Tanglish, Hinglish, Tamil, Hindi, English) via Sarvam AI (`saaras:v4` in `codemix` mode) with automatic multi-tier fallback.
+- **Zero-Hallucination Deterministic Rule Engine:** Evaluates 44 verified pan-India central and state schemes locally using strict 3-state logic (`PASS | FAIL | UNKNOWN`). Unverified mandatory conditions (such as disability percentage, orphan/martyr status, or landholding) are never falsely marked Eligible.
+- **Confidence-Gated Clarifications:** Low-confidence location/slot parses lock the audit and Civic Pass behind an **Awaiting Confirmation** state until confirmed.
+- **Anti-Scam & Last-Mile Handoff:** Displays official ₹0 portal fees, verified toll-free helplines, spoken 3-step apply guides, voice document readiness checks, nearest CSC / e-Sevai locator, 1-tap WhatsApp & CSC operator copy, and a bilingual printable e-Sevai Readiness Slip.
+
+---
+
+## Quick Start (Docker Compose — Zero API Keys Required)
+
+VaaniSetu boots locally out of the box with no `.env` file or API keys required (the deterministic rule engine runs 100% locally, and browser Web Speech API handles voice fallback automatically).
 
 ```bash
-git clone https://github.com/rangapprasathsri-web/vaanisetu.git && cd vaanisetu
-docker compose up --build
+git clone https://github.com/rangapprasathsri-web/vaanisetu.git
+cd vaanisetu
+docker compose up
 ```
 
-Open **`http://localhost:3000`** in your browser.
+Once running, open **http://localhost:3000** in your browser.
+
+*(If rebuilding after local changes, run `docker compose up --build`.)*
 
 ---
 
 ## Environment Variables & API Keys
 
-**All keys are optional.** When unset, `docker compose up` automatically falls back to the browser Web Speech API (`SpeechRecognition`), `window.speechSynthesis`, and local Demo OTP (`123456`) so judges can test immediately with zero setup.
+All cloud API keys are optional. Configure them in a `.env` file (or in Vercel Project Settings for production) to enable cloud Indian-language ASR and TTS:
 
-| Variable | Scope | Required | Purpose |
-| --- | --- | --- | --- |
-| `SARVAM_API_KEY` | Server (`api/transcribe.ts`) | Optional | Primary 24/7 Indian ASR via Sarvam AI `saaras:v4` (auto-detects 22 Indian languages + English). |
-| `LOCAL_ASR_URL` | Server (`api/transcribe.ts`) | Optional | Self-hosted Indic ASR endpoint (e.g., Google Colab `ai4bharat/indic-conformer-600m-multilingual`). |
-| `GROQ_API_KEY` | Server (`api/transcribe.ts`) | Optional | Cloud fallback ASR via Groq `whisper-large-v3-turbo`. |
-| `TWILIO_ACCOUNT_SID` | Server (`api/otp-*.ts`) | Optional | Twilio Verify account SID for SMS OTP during account creation (falls back to `123456`). |
-| `TWILIO_AUTH_TOKEN` | Server (`api/otp-*.ts`) | Optional | Twilio Verify auth token paired with `TWILIO_ACCOUNT_SID`. |
-| `TWILIO_VERIFY_SERVICE_SID` | Server (`api/otp-*.ts`) | Optional | Twilio Verify Service SID for `+91` SMS verification. |
-| `VITE_FIREBASE_API_KEY` | Client (`src/services/firebase.ts`) | Optional | Firebase Web API key for Google Sign-In & Firestore sync (falls back to local storage). |
-| `VITE_FIREBASE_AUTH_DOMAIN` | Client (`src/services/firebase.ts`) | Optional | Firebase Auth domain. |
-| `VITE_FIREBASE_PROJECT_ID` | Client (`src/services/firebase.ts`) | Optional | Firebase project ID. |
-| `VITE_FIREBASE_STORAGE_BUCKET` | Client (`src/services/firebase.ts`) | Optional | Firebase storage bucket. |
-| `VITE_FIREBASE_MESSAGING_SENDER_ID` | Client (`src/services/firebase.ts`) | Optional | Firebase messaging sender ID. |
-| `VITE_FIREBASE_APP_ID` | Client (`src/services/firebase.ts`) | Optional | Firebase app ID. |
+| Variable | Required? | Purpose | Automatic Fallback if Unset |
+|---|---|---|---|
+| `SARVAM_API_KEY` | Optional (Recommended) | Primary Indian multilingual & code-mixed ASR via Sarvam AI (`saaras:v4`, `codemix` mode). | Falls back to `GROQ_API_KEY`, then Browser Web Speech API. |
+| `GROQ_API_KEY` | Optional | Secondary cloud speech transcription fallback via Groq Whisper. | Falls back to Browser Web Speech API & text input. |
+| `LOCAL_ASR_URL` | Optional | Optional self-hosted local ASR endpoint for air-gapped / rural CSC deployments. | Uses cloud ASR or Browser Web Speech API. |
 
----
+Example `.env`:
 
-## Features & Architecture
-
-- **Hands-Free Voice Flow:** Web Audio `AnalyserNode` silence detection (1.6s post-speech auto-stop, 6s no-speech timeout, 15s max cap), automatic mic re-opening 250ms after spoken follow-up questions finish, subtle Web Audio earcon chimes (`src/utils/earcons.ts`), and a live volume-reactive mic ring (`src/components/LiquidVoiceOrb.tsx`).
-- **Zero-UI Automatic Language Detection & Switching (11+ Indian Languages):** Defaults cleanly to English on load (`en`) and silently switches active UI copy, spoken follow-up questions, and TTS audio (`en`, `hi`, `ta`, `te`, `ml`, `kn`, `mr`, `bn`, `gu`, `pa`, `ur`) to whichever language the citizen speaks—with zero manual language toggles.
-- **Priority ASR & Online-First TTS Pipeline:**
-  - **ASR (`api/transcribe.ts`):** `Sarvam AI (saaras:v4)` → `LOCAL_ASR_URL` → `Groq Whisper (whisper-large-v3-turbo)` → silent client fallback to browser `SpeechRecognition` (with Android duplicate-buffer protection).
-  - **TTS (`api/tts.ts` + `src/utils/speakText.ts`):** Online-first `audio/mpeg` playback for reliable voice output across Brave, Chrome, and mobile, with automatic `window.speechSynthesis` fallback offline.
-- **Deterministic Zero-Hallucination Eligibility Engine (`src/engine/`):**
-  - Pure TypeScript slot extractor and rule evaluator across **Farmer**, **Student**, **Artisan**, **Startup**, and **General** civic schemes (`src/data/schemes.json`).
-  - Hard-disqualifier filtering (`course`, `gender`, `state`, `category`) prevents mismatched schemes from appearing as "Almost Eligible", ranking results strictly as `Eligible` → `Partially Eligible` → `Almost Eligible`.
-- **Voice-First Document Readiness Check & Scheme Read-Aloud:**
-  - Deduplicates required documents across the top 3 matched schemes (`src/utils/documentChecklist.ts`), asks one Yes/No question at a time in the citizen's language (supporting both voice and large **Yes / No** tap buttons), summarizes **Ready to Apply** vs **Need to Arrange** (with CSC / e-Sevai / MeeSeva / Tehsil guidance), and adds a speaker button (`🔊`) on every scheme card.
-- **Offline Persistence, Auth & Civic Pass PDF:**
-  - IndexedDB session persistence (`src/services/db.ts`), local Web Crypto SHA-256 + optional Twilio OTP / Firebase Auth (`src/utils/authStore.ts`, `src/components/LoginPage.tsx`), and downloadable **Verified Citizen Civic Pass PDF** (`src/services/pdfGenerator.ts`).
+```env
+SARVAM_API_KEY=your_sarvam_api_key_here
+GROQ_API_KEY=your_groq_api_key_here
+# LOCAL_ASR_URL=http://localhost:8000/transcribe
+```
 
 ---
 
-## Optional: 22-Language Indian ASR via Google Colab (IndicConformer)
+## Local Development & Automated Tests
 
-1. Open [`colab/indic_asr_server.ipynb`](colab/indic_asr_server.ipynb) in Google Colab and switch runtime to **T4 GPU**.
-2. Accept the Hugging Face license for `ai4bharat/indic-conformer-600m-multilingual` and add your **`HF_TOKEN`** in Colab Secrets.
-3. Run all 4 cells — Cell 4 prints a public `https://....trycloudflare.com` HTTPS URL.
-4. Set `LOCAL_ASR_URL` in your Vercel project environment variables to that URL (`api/transcribe.ts` forwards audio to `${LOCAL_ASR_URL}/transcribe` with a 15s timeout and falls back to Groq Whisper or browser Web Speech API if unreachable).
+```bash
+# Install dependencies
+npm install
+
+# Run local development server
+npm run dev
+
+# Run TypeScript strict typecheck
+npx tsc --noEmit
+
+# Run deterministic eligibility & regression test suite
+npx vitest run
+
+# Build production bundle
+npm run build
+```
 
 ---
 
-## Roadmap
+## Architecture Overview
 
-- **Aadhaar e-KYC Integration:** Optional consent-based demographic pre-fill via UIDAI e-KYC.
-- **DigiLocker Document Verification:** Automatic verification of Income, Caste/Community, and Marksheet certificates from DigiLocker.
-- **Direct Portal Submission:** One-tap assisted submission to National Scholarship Portal (NSP), PM-KISAN, and state e-Sevai APIs.
+- **Voice Layer:** Pointer-captured Hold-to-Speak UI (`touch-action: none`) → `/api/transcribe` (Sarvam `saaras:v4` `codemix` → Groq Whisper → Browser Web Speech API) + `/api/tts` (`audio/mpeg` → `window.speechSynthesis`).
+- **Slot Extraction & Language Lock:** Cross-turn `languageRef` lock keeps follow-up prompts in the citizen's detected language; word-to-number normalizer parses spoken numerals across English, Hindi, and Tamil.
+- **Deterministic Audit Engine:** Client-side TypeScript rule engine over `src/data/schemes.json` (44 verified central & state schemes) enforcing strict 3-state evaluation with zero LLM hallucination.
+- **Offline-First & Portable:** IndexedDB session persistence, service worker support, and a production Nginx + Docker Compose setup.
