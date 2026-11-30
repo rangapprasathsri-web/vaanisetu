@@ -30,12 +30,10 @@ VaaniSetu boots locally out of the box with no `.env` file or API keys required 
 ```bash
 git clone https://github.com/rangapprasathsri-web/vaanisetu.git
 cd vaanisetu
-docker compose up
+docker compose up --build
 ```
 
-Once running, open **http://localhost:3000** in your browser.
-
-*(If rebuilding after local changes, run `docker compose up --build`.)*
+Once running, open **http://localhost:3000** in your browser (subsequent starts can use `docker compose up`).
 
 ---
 
@@ -48,6 +46,8 @@ All cloud API keys are optional. Configure them in a `.env` file (or in Vercel P
 | `SARVAM_API_KEY` | Optional (Recommended) | Primary Indian multilingual & code-mixed ASR via Sarvam AI (`saaras:v4`, `codemix` mode). | Falls back to `GROQ_API_KEY`, then Browser Web Speech API. |
 | `GROQ_API_KEY` | Optional | Secondary cloud speech transcription fallback via Groq Whisper. | Falls back to Browser Web Speech API & text input. |
 | `LOCAL_ASR_URL` | Optional | Optional self-hosted local ASR endpoint for air-gapped / rural CSC deployments. | Uses cloud ASR or Browser Web Speech API. |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID` | Optional | Server-side SMS OTP verification for sign-up. | Uses Local Demo OTP (`123456`). |
+| `VITE_FIREBASE_*` | Optional | Client-side Firebase Auth & Firestore hybrid sync. | Uses local Web Crypto storage & Guest mode. |
 
 Example `.env`:
 
