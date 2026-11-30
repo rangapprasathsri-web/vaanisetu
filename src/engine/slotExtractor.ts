@@ -527,6 +527,11 @@ export function extractSlotsFromUtterance(
     extractedSlots.push('isShgMember');
   }
 
+  if (/\b(?:rural|village|gram\s*panchayat|gramin)\b|கிராம|ग्रामीण|गांव/i.test(trimmed)) {
+    updated.isRuralHousehold = true;
+    extractedSlots.push('isRuralHousehold');
+  }
+
   // Artisan / Small Business slots
   for (const tradeRule of TRADE_RULES) {
     if (tradeRule.patterns.some((re) => re.test(trimmed))) {

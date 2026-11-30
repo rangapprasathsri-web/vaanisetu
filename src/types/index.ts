@@ -50,7 +50,8 @@ export type SlotKey =
   | 'isOrphanOrMartyrChild'
   | 'isWidow'
   | 'isPregnantOrLactating'
-  | 'isShgMember';
+  | 'isShgMember'
+  | 'isRuralHousehold';
 
 export interface CitizenProfile {
   citizenName: string;
@@ -79,6 +80,7 @@ export interface CitizenProfile {
   isWidow?: boolean | null;
   isPregnantOrLactating?: boolean | null;
   isShgMember?: boolean | null;
+  isRuralHousehold?: boolean | null;
 }
 
 export interface SchemeDefinition {
@@ -114,6 +116,7 @@ export interface SchemeDefinition {
     notifiedTrades?: string[];
     requiresAnyTrade?: boolean;
     minAge?: number;
+    maxAge?: number;
     disallowGovtFamilyMember?: boolean;
     // Startup / Skilling
     requiresSector?: boolean;
@@ -123,6 +126,7 @@ export interface SchemeDefinition {
     requiresWidow?: boolean;
     requiresPregnantOrLactating?: boolean;
     requiresShgMember?: boolean;
+    requiresRuralHousehold?: boolean;
   };
 }
 

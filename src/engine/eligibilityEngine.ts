@@ -214,6 +214,25 @@ export function evaluateSchemes(
       }
     }
 
+    if (typeof rules.maxAge === 'number') {
+      if (profile.age !== null) {
+        const ok = profile.age <= rules.maxAge;
+        checks.push({
+          id: 'max_age',
+          label: `Age <= ${rules.maxAge}`,
+          passed: ok,
+          detail: ok ? `Age ${profile.age} yrs <= ${rules.maxAge}` : `Age ${profile.age} exceeds maximum ${rules.maxAge}`
+        });
+      } else {
+        checks.push({
+          id: 'max_age',
+          label: `Age <= ${rules.maxAge}`,
+          passed: null,
+          detail: 'Applicant age pending'
+        });
+      }
+    }
+
     if (rules.disallowGovtFamilyMember) {
       if (profile.familyInGovtService !== null) {
         const ok = profile.familyInGovtService === false;
@@ -476,6 +495,27 @@ export function evaluateSchemes(
       }
     }
 
+    if (rules.requiresRuralHousehold) {
+      if (typeof profile.isRuralHousehold === 'boolean') {
+        const ok = profile.isRuralHousehold === true;
+        checks.push({
+          id: 'rural_household',
+          label: 'Rural Household (Gram Panchayat)',
+          passed: ok,
+          detail: ok
+            ? 'Rural household status verified'
+            : 'Restricted to rural households under Gram Panchayat'
+        });
+      } else {
+        checks.push({
+          id: 'rural_household',
+          label: 'Rural Household (Gram Panchayat)',
+          passed: null,
+          detail: 'Requires confirmation: Rural household residence'
+        });
+      }
+    }
+
     // 5. Shared Income Ceiling Check
     if (typeof rules.maxIncomeInr === 'number') {
       if (profile.familyIncome !== null) {
@@ -514,7 +554,8 @@ export function evaluateSchemes(
       'disability',
       'widow',
       'maternity',
-      'shg_member'
+      'shg_member',
+      'rural_household'
     ]);
     const hasHardDisqualifier = failedChecks.some((c) => HARD_DISQUALIFIER_IDS.has(c.id));
 

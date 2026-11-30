@@ -27,7 +27,8 @@ export const EMPTY_PROFILE: CitizenProfile = {
   isOrphanOrMartyrChild: null,
   isWidow: null,
   isPregnantOrLactating: null,
-  isShgMember: null
+  isShgMember: null,
+  isRuralHousehold: null
 };
 
 export const DEFAULT_SESSION_STATE: VaaniSessionState = {

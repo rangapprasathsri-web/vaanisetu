@@ -1201,6 +1201,7 @@
     "rules": {
       "requiresAnyTrade": true,
       "minAge": 18,
+      "maxAge": 40,
       "maxIncomeInr": 180000,
       "eligibleStates": [
         "All India"
@@ -1234,7 +1235,8 @@
       "eligibleStates": [
         "All India"
       ],
-      "minAge": 18
+      "minAge": 18,
+      "requiresRuralHousehold": true
     }
   },
   {
@@ -1368,6 +1370,7 @@
       "eligibleGenders": [
         "Female"
       ],
+      "minAge": 21,
       "maxIncomeInr": 250000
     }
   },
@@ -1435,6 +1438,8 @@
       "eligibleGenders": [
         "Female"
       ],
+      "minAge": 21,
+      "maxAge": 65,
       "maxIncomeInr": 250000
     }
   },
